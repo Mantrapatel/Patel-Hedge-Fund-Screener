@@ -10,7 +10,7 @@ const at=v=>typeof v==='string'&&/(?:Z|[+-]\d{2}:?\d{2})$/i.test(v)&&Number.isFi
 const clone=v=>JSON.parse(JSON.stringify(v));
 const safeLink=v=>{try{const u=new URL(v);return u.protocol==='https:'&&!u.username&&!u.password?u.href:null;}catch{return null;}};
 const frozen=v=>{if(v&&typeof v==='object'){Object.values(v).forEach(frozen);Object.freeze(v);}return v;};
-export const learningDisclaimer='Server-recorded research-observation ledger; not an independently audited archive. Observations are not model forecasts. Outcome counts do not establish forecast accuracy, causality, a probability of profit, or a validated predictive edge. Rules and verdicts are not automatically changed.';
+export const learningDisclaimer='Server-recorded research observations. Observations are not model forecasts. Outcome counts do not establish forecast accuracy, causality, a probability of profit, or a validated predictive edge. Rules and verdicts are not automatically changed.';
 export function emptyLedger(){return {schema:1,records:[],pruned:0,duplicateCaptures:0};}
 function identity(row){return {symbol:text(row.symbol||row.company?.symbol,32),venue:text(row.company?.venue||row.venue,80),currency:text(row.company?.currency||row.currency,12)};}
 function snapshot(row,capturedAt,rulesVersion){

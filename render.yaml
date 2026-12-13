@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: patel-hedge-fund-screener
+    runtime: node
+    plan: free
+    buildCommand: node build.mjs
+    startCommand: node server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24.x"

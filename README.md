@@ -16,7 +16,13 @@ A research terminal for scanning a public-company universe, tracing company and 
 
 The code uses public endpoints and pages from Nasdaq Trader, S&P Global, Yahoo Finance, SEC EDGAR, Federal Reserve, EIA, BLS, CoinDesk and Google News. Provider availability, rate limits, response shape, publication lag, coverage and terms can vary. Public-source retrieval is not a real-time market-data entitlement. Check data timestamps and source identity in the interface before relying on a displayed observation.
 
-A scan may stop at its request/time budget. Completed rows can be retained while unattempted rows remain unresolved. Index membership is S&P-derived and not independently certified by this project. The project has **not** validated a predictive edge, investment performance, or guaranteed return. It does not place trades or connect to a broker. Options calculations require manual inputs and contract terms; they are not an option chain or an execution quote.
+A scan may stop at its request/time budget. Completed rows can be retained while unattempted rows remain unresolved. Index membership may change after retrieval. The project has **not** validated a predictive edge, investment performance, or guaranteed return. It does not place trades or connect to a broker. Options calculations require manual inputs and contract terms; they are not an option chain or an execution quote.
+
+## Free deployment
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/Mantrapatel/Patel-Hedge-Fund-Screener)
+
+The blueprint runs a single Node web service on the free plan. Local SQLite history is temporary and clears on sleep, restart or redeploy. The first visit after inactivity can take longer. Keep copies of any results you need.
 
 ## Run locally
 
@@ -35,6 +41,6 @@ The source snapshot was checked with Node.js v24.22.3: **511 deterministic tests
 
 ## Repository contents
 
-The public source package intentionally omits local agent skills, internal research-cycle notes, runtime databases, deployment configuration, environment variables and credentials. The application source contains a dated research snapshot; use its displayed timestamps and limitations.
+The public source package intentionally omits local agent skills, internal research-cycle notes, runtime databases, private deployment settings, environment variables and credentials. The application source contains a dated research snapshot; use its displayed timestamps and limitations.
 
 No open-source license is granted by this repository.

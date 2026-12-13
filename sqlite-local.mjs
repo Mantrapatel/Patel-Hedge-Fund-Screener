@@ -1,4 +1,4 @@
-// Development/test adapter only. Production uses Sites D1 and generated migrations.
+// Single-process SQLite adapter for Node deployments and tests.
 import {DatabaseSync} from 'node:sqlite';
 import fs from 'node:fs';
 export function localDatabase(path=':memory:'){
