@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: patel-hedge-fund-screener
+    name: patel-research-universe-screener
     runtime: node
     plan: free
     buildCommand: node build.mjs

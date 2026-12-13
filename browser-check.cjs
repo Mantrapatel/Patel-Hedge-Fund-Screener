@@ -23,6 +23,8 @@ const fs = require("fs");
     await p.goto(url);
     await p.waitForTimeout(400);
     await p.waitForSelector("#detail h2");
+    assert.equal(await p.title(), "Patel Research Universe · Market Atlas");
+    assert.equal((await p.innerText(".brand")).trim(), "Patel Research Universe");
     const click = (s) => p.click(s);
     const title = () => p.textContent("#detail h2");
     assert.equal(await title(), "AVGO");
@@ -111,6 +113,8 @@ const fs = require("fs");
     await p.reload();
     await click("#notice button");
     await p.waitForSelector("#detail h2");
+    assert.equal(await p.title(), "Patel Research Universe · Market Atlas");
+    assert.equal((await p.innerText(".brand")).trim(), "Patel Research Universe");
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

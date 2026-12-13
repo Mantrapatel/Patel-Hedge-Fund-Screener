@@ -590,7 +590,7 @@ function download() {
   );
   const a = el("a");
   a.href = url;
-  a.download = "patel-atlas-2026-10-06.csv";
+  a.download = "patel-research-universe-atlas-2026-10-06.csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }

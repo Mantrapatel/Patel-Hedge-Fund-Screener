@@ -1,8 +1,8 @@
-# Patel Hedge Fund — Evidence-first equity screener
+# Patel Research Universe — Evidence-first equity screener
 
 A research terminal for scanning a public-company universe, tracing company and event claims to sources, and keeping missing evidence visibly unresolved. This is a software project and research prototype, not an investment product.
 
-[Open Patel Hedge Fund](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/)
+[Open Patel Research Universe](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/)
 
 ## Market Atlas · Public edition
 
