@@ -110,11 +110,58 @@ const fs = require("fs");
     assert.equal(await p.isDisabled("#axis"), true);
     await click("#latest");
     assert.equal(await p.isDisabled("#axis"), false);
+    await p.fill("#query", "AAPL");
+    await click("#testNav");
+    assert.match(await p.innerText("#experimentTitle"), /AAPL/);
+    await p.selectOption("#policy", "reversal");
+    await p.selectOption("#segment", "0.5");
+    await p.fill("#cost", "-5");
+    assert.equal(await p.locator("#experimentResult svg").count(), 0);
+    await p.fill("#cost", "10");
+    await p.fill("#lookback", "2");
+    await p.selectOption("#segment", "1");
+    const sample = JSON.parse(fs.readFileSync("docs/screen.json")).rows.find(
+      (r) => r.symbol === "AAPL",
+    ).bars;
+    const file = (symbol) => ({
+      name: "test.csv",
+      mimeType: "text/csv",
+      buffer: Buffer.from(
+        "Date,Symbol,Close\n" +
+          sample.map(([d, v]) => [d, symbol, v].join(",")).join("\n"),
+      ),
+    });
+    await p.setInputFiles("#history", file("OTHER"));
+    await p.waitForSelector("#restore");
+    assert.match(await p.innerText("#experimentSource"), /rejected/);
+    assert.equal(await p.locator("#experimentResult svg").count(), 0);
+    await p.setInputFiles("#history", file("AAPL"));
+    await p.waitForSelector("#experimentResult svg");
+    assert.match(await p.innerText("#experimentSource"), /Local file/);
+    const [run] = await Promise.all([
+      p.waitForEvent("download"),
+      click("#experimentResult button"),
+    ]);
+    const record = JSON.parse(fs.readFileSync(await run.path()));
+    const { execFileSync } = require("node:child_process");
+    const replay = execFileSync("python3", ["verify_experiment.py"], {
+      input: JSON.stringify(record),
+      encoding: "utf8",
+    });
+    assert.match(replay, /AAPL verified/);
+    assert.equal(record.symbol, "AAPL");
+    assert.equal(record.model.log.length, 28);
+    assert.equal(record.settings.rule, "reversal");
+    await click("#mapNav");
+    await p.fill("#query", "AVGO");
+    await p.fill("#query", "AAPL");
+    await click("#testNav");
+    assert.match(await p.innerText("#experimentSource"), /Archived prices/);
     await click("#guide");
     await click("#method button");
     await p.setViewportSize({ width: 390, height: 844 });
     await p.waitForTimeout(300);
-    for (const id of ["mapNav", "listNav", "compareNav"]) {
+    for (const id of ["mapNav", "listNav", "compareNav", "testNav"]) {
       await click("#" + id);
       assert(
         await p.evaluate(

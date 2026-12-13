@@ -78,6 +78,14 @@ The interactive price inspector supports keyboard, pointer and touch input. Its 
 | Fundamentals | One annual period per matched issuer | Filing-time history with revisions, period consistency, source reconciliation and sector-specific ratios |
 | News | Confirmed company stories and transparent keyword labels | Wider licensed coverage, duplicate story detection and measured classification accuracy |
 | Portfolio | Aligned historical contributions, risk and correlation | User-selected benchmark, longer samples, transaction costs and stress tests |
-| Strategy research | Visual price replay | Point-in-time universe, walk-forward validation, cost model and reproducible experiment logs |
+| Strategy research | Daily moving-average tests with next-close execution, fees and independent replay | Point-in-time universe and walk-forward validation |
 
 No institutional adoption or superiority claim is implied. A prospective comparison would require identical tasks, data access, accuracy checks and measured completion times.
+
+## Strategy Lab
+
+Select a ticker and open Strategy Lab. Use the archived closes or import a CSV with Date, Symbol and Close headers for that exact ticker. The browser reads local prices in memory. Changing companies clears the import. A file is self-reported and the date and ticker checks cannot establish its provenance.
+
+The rule observes the trailing average at one close and trades at the next available close. Differences within 1e-12 of the larger absolute price are treated as ties. Both paths end in cash and incur the specified cost on each order. No extra dividend cash flows, interest or taxes are added. The chart and ledger expose interval timing and exposure. Selecting a recent segment after observing the full history can introduce bias.
+
+Download the experiment JSON and run `python3 verify_experiment.py path/to/experiment.json`. This independent Decimal implementation maintains cash and shares, checks each order, calculates drawdown and reconciles summary metrics. Archive exports are checked against the repository snapshot. For local imports it verifies the math against the included observations only. The export contains the input prices, so check redistribution rights before sharing it.

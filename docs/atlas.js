@@ -100,10 +100,16 @@ function matches(r) {
 }
 function select(r, focus = true) {
   current = r;
+  if (mode !== "test") experiment(current, false);
   draw();
   detail();
   chips();
   if (mode === "list") table();
+  if (mode === "test") {
+    experiment(current);
+    if (focus && innerWidth <= 1000) $("testView").scrollIntoView();
+    return;
+  }
   if (focus && innerWidth <= 1000)
     $("detail").scrollIntoView({ block: "start" });
 }
@@ -160,13 +166,14 @@ function chips() {
 function view(v) {
   if (v !== "map") pauseReplay();
   mode = v;
-  for (const id of ["map", "list", "compare"]) {
+  for (const id of ["map", "list", "compare", "test"]) {
     $(id + "Nav").setAttribute("aria-pressed", v === id);
     $(id + "View").hidden = v !== id;
   }
   if (v === "map") draw();
   if (v === "list") table();
   if (v === "compare") compare();
+  experiment(current, v === "test");
 }
 const signed = (x) => Math.sign(x) * Math.log1p(Math.abs(x));
 function draw() {
@@ -592,7 +599,7 @@ $("next").onclick = () => {
 $("export").onclick = download;
 $("axis").onchange = draw;
 for (const k of filters) $(k).oninput = update;
-for (const v of ["map", "list", "compare"])
+for (const v of ["map", "list", "compare", "test"])
   $(v + "Nav").onclick = () => view(v);
 new ResizeObserver(draw).observe($("plane"));
 async function start() {

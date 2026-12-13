@@ -12,6 +12,8 @@
     <script defer src="lab.js"></script>
     <script defer src="analysis-ui.js"></script>
     <script defer src="study.js"></script>
+    <script defer src="experiment.js"></script>
+    <script defer src="experiment-ui.js"></script>
     <script defer src="atlas.js"></script>
   </head>
   <body>
@@ -28,6 +30,7 @@
         <button id="mapNav" aria-pressed="true">Atlas</button
         ><button id="listNav">Screener</button
         ><button id="compareNav">Compare</button
+        ><button id="testNav">Strategy Lab</button
         ><button id="guide">Method</button>
       </nav>
       <span class="stamp">HISTORICAL · 06 OCT 2026</span>
@@ -152,6 +155,88 @@
               <div id="basket"></div>
               <div class="scroll"><table id="compare"></table></div>
             </div>
+            <section id="testView" hidden>
+              <div class="label">04 / STRATEGY LAB · HISTORICAL SIMULATION</div>
+              <h2 id="experimentTitle"></h2>
+              <p>
+                Choose a rule and inspect every decision against holding the
+                same security. Each order executes at the next observed close.
+              </p>
+              <div class="parameters">
+                <label
+                  >Invest when the close is<select id="policy">
+                    <option value="trend">Above its average</option>
+                    <option value="reversal">Below its average</option>
+                  </select></label
+                >
+                <label
+                  >Moving average in sessions<input
+                    id="lookback"
+                    type="number"
+                    min="2"
+                    max="250"
+                    step="1"
+                    value="5"
+                /></label>
+                <label
+                  >Cost per order in basis points<input
+                    id="cost"
+                    type="number"
+                    min="0"
+                    max="500"
+                    step="1"
+                    value="10"
+                /></label>
+                <label
+                  >Evaluation window<select id="segment">
+                    <option value="1">All eligible intervals</option>
+                    <option value="0.5">Final half</option>
+                    <option value="0.25">Final quarter</option>
+                  </select></label
+                >
+              </div>
+              <details>
+                <summary>Use your own daily history</summary>
+                <p>
+                  Choose a plain CSV with Date, Symbol and Close columns. Use
+                  YYYY-MM-DD dates before today UTC, oldest first, one row per
+                  session and one selected ticker. Prices must use a consistent
+                  basis. Maximum 10,000 rows and 1 MB. The file stays in this
+                  tab and clears on company changes. The JSON download includes
+                  the supplied prices.
+                </p>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  id="history"
+                  aria-label="Local price CSV"
+                />
+              </details>
+              <small id="experimentSource" role="status"></small
+              ><button id="restore" hidden>Return to archive</button>
+              <details>
+                <summary>Model and assumptions</summary>
+                <p>
+                  The test starts in cash. At each close, compare that close
+                  with the trailing average including that session. On a strict
+                  match, target full exposure. Otherwise target cash. Change
+                  position at the following close. Both paths start with 100
+                  units, use fractional holdings and end in cash. The benchmark
+                  enters at the first execution close. The final close is
+                  reserved for liquidation.
+                </p>
+                <p>
+                  A cost of 10 basis points removes 0.1% of traded value per
+                  order. Exposure counts invested intervals. The shorter windows
+                  use preceding observations for warmup and start flat. Choosing
+                  settings after seeing results can bias the comparison. No
+                  calendar validation, additional dividends, cash interest,
+                  taxes, liquidity or corporate action corrections are applied.
+                  Missing sessions may distort timing.
+                </p>
+              </details>
+              <div id="experimentResult"></div>
+            </section>
             <div class="strip">
               <div class="label" id="matches"></div>
               <div id="chips"></div>
