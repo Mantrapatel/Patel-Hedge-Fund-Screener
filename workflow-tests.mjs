@@ -58,3 +58,19 @@ test('case header follows matching directory identity and clears on switch or co
   assert.equal(workflowVenue(row),expected);
  }
 });
+
+test('saved cases retain exchange evidence and conflicting venues after a company switch',()=>{
+ const reportAt='2026-10-01T19:00:00Z',quoteAt='2026-10-01T18:55:00Z',savedAt='2026-10-01T20:00:00Z';
+ const listingSource='https://directory.example/listings';
+ const rows=[
+  {symbol:'FICTA',name:'Fictional A',exchange:'NYSE',price:{quoteAt}},
+  {symbol:'FICTB',name:'Fictional B',exchange:'NYSE',company:{symbol:'FICTB',venue:'NASDAQ',listingSource}},
+  {symbol:'FICTC',name:'Fictional C',company:{symbol:'FICTC',venue:'NASDAQ',listingSource}}
+ ];
+ const entries=workflowSaved(JSON.parse(JSON.stringify(rows.map(row=>workflowSnapshot(row,reportAt,savedAt)))));
+ assert.deepEqual(entries.map(s=>workflowVenue(workflowContext(s.row,null))),['NYSE','VENUE UNKNOWN','NASDAQ']);
+ assert.equal(entries[0].row.price.quoteAt,quoteAt);
+ assert.equal(entries[1].row.company.listingSource,listingSource);
+ assert.equal(entries[1].reportAt,reportAt);
+ assert.equal(entries[1].savedAt,savedAt);
+});

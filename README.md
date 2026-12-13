@@ -31,7 +31,7 @@ node server.mjs
 
 ## Verification snapshot
 
-The source snapshot was checked with Node.js v24.22.3: **509 deterministic tests passed**, the connected Worker/page build passed, and the diff check passed. Local browser checks covered the derived-universe disclosure and AJG→MSFT→AAPL company switching. These checks do not certify every provider, feature, device size, or the production Site.
+The source snapshot was checked with Node.js v24.22.3: **510 deterministic tests passed**, the connected Worker/page build passed, and the diff check passed. Local browser checks covered the derived-universe disclosure and AJG→MSFT→AAPL company switching. These checks do not certify every provider, feature, device size, or the production Site.
 
 ## Repository contents
 
