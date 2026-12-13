@@ -11,7 +11,20 @@ function basket(series, weights) {
   const assets = series
     .map((r, i) => ({ r, w: weights[i] / total }))
     .filter((t) => t.w > 0);
-  if (assets.some((t) => !t.r.bars)) return null;
+  if (
+    assets.some(
+      ({ r }) =>
+        !Array.isArray(r.bars) ||
+        r.bars.some(
+          (b, i) =>
+            !Array.isArray(b) ||
+            typeof b[0] !== "string" ||
+            !b[0] ||
+            (i > 0 && b[0] <= r.bars[i - 1][0]),
+        ),
+    )
+  )
+    return null;
   const n = Math.min(...assets.map((t) => t.r.bars.length));
   const dates = assets[0].r.bars.slice(-n).map((b) => b[0]);
   if (
@@ -51,7 +64,51 @@ function basket(series, weights) {
     volatility,
     drawdown,
     change: path.at(-1) - 100,
+    risk: attribution(parts, path, daily, volatility),
   };
+}
+// Let each holding drift with its price. Daily contributions sum to the
+// basket return because every dollar change uses the prior basket value.
+function attribution(parts, path, daily, volatility) {
+  if (parts.length < 2 || daily.length < 8) return null;
+  function centered(a) {
+    const average = a.reduce((sum, v) => sum + v, 0) / a.length;
+    return a.map((v) => v - average);
+  }
+  function dot(a, b) {
+    return a.reduce((s, v, i) => s + v * b[i], 0);
+  }
+  const portfolio = centered(daily);
+  const assets = parts.map(({ values, symbol }) => {
+    const returns = centered(
+      values.slice(1).map((v, i) => 100 * (v / values[i] - 1)),
+    );
+    const effects = centered(
+      values.slice(1).map((v, i) => (100 * (v - values[i])) / path[i]),
+    );
+    const contribution =
+      volatility > 1e-10
+        ? dot(effects, portfolio) / (daily.length - 1) / volatility
+        : null;
+    return {
+      symbol,
+      returns,
+      contribution,
+      length: Math.sqrt(dot(returns, returns)),
+    };
+  });
+  return assets.map((a) => ({
+    symbol: a.symbol,
+    contribution: a.contribution,
+    correlations: assets.map((b) =>
+      a.length < 1e-10 || b.length < 1e-10
+        ? null
+        : Math.max(
+            -1,
+            Math.min(1, dot(a.returns, b.returns) / (a.length * b.length)),
+          ),
+    ),
+  }));
 }
 function peerSummary(rows, r, key) {
   const values = rows

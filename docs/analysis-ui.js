@@ -97,6 +97,7 @@ function renderBasket() {
         "Retrospective buy and hold · No rebalancing, fees or dividend cash flows. Changing the holdings can change the common window.",
       ),
     );
+    renderRisk(result, model);
   }
   for (const r of items) {
     const label = el("label", r.symbol, "line");
@@ -202,4 +203,112 @@ function initReplay() {
     refresh();
   };
   refresh();
+}
+
+function renderRisk(host, { risk, dates, parts, volatility }) {
+  const section = el("section", null, "risk-panel");
+  host.append(section);
+  section.append(
+    el("div", "03 / RISK DECOMPOSITION", "label"),
+    el("h3", "Which holdings moved together?"),
+  );
+  if (!risk) {
+    section.append(
+      el(
+        "p",
+        parts.length < 2
+          ? "Give at least two holdings a positive weight to compare their daily moves."
+          : "At least eight matching daily returns are needed. This basket has " +
+              (dates.length - 1) +
+              ".",
+      ),
+    );
+    return;
+  }
+  section.append(
+    el(
+      "p",
+      "Correlation of daily returns over " +
+        (dates.length - 1) +
+        " sessions. +1 indicates moves in the same direction and −1 indicates opposite moves. Short samples can change sharply.",
+    ),
+  );
+  const grid = el("table", null, "correlation");
+  grid.setAttribute("aria-label", "Daily return correlations");
+  const head = el("tr");
+  head.append(el("th", "Pair"));
+  for (const r of risk) head.append(el("th", r.symbol));
+  grid.append(head);
+  let undefinedCell = false;
+  for (const r of risk) {
+    const tr = el("tr");
+    tr.append(el("th", r.symbol));
+    r.correlations.forEach((value, j) => {
+      const td = el("td", value === null ? "—" : value.toFixed(2));
+      if (value === null) undefinedCell = true;
+      else if (r.symbol !== risk[j].symbol) {
+        td.style.backgroundColor =
+          "rgba(" +
+          (value >= 0 ? "54,178,155" : "137,100,226") +
+          "," +
+          (0.12 + 0.48 * Math.abs(value)) +
+          ")";
+      }
+      td.title = r.symbol + " × " + risk[j].symbol;
+      tr.append(td);
+    });
+    grid.append(tr);
+  }
+  const scroll = el("div", null, "scroll");
+  scroll.append(grid);
+  section.append(scroll);
+  if (undefinedCell)
+    section.append(
+      el("small", "A constant return series has no defined correlation."),
+    );
+  section.append(el("h3", "Contribution to daily volatility"));
+  if (risk.some((r) => r.contribution === null)) {
+    section.append(
+      el(
+        "p",
+        "The basket has essentially no variation. Individual contributions are undefined.",
+      ),
+    );
+    return;
+  }
+  const max = Math.max(...risk.map((r) => Math.abs(r.contribution)));
+  for (const r of risk) {
+    const row = el("div", null, "risk-row");
+    const rail = el("div", null, "risk-rail");
+    const bar = el("div");
+    bar.style.width = (50 * Math.abs(r.contribution)) / max + "%";
+    bar.className = r.contribution >= 0 ? "increase" : "offset";
+    rail.append(bar);
+    row.append(
+      el("span", r.symbol),
+      rail,
+      el(
+        "span",
+        (r.contribution > 0 ? "+" : "") + r.contribution.toFixed(3) + " pp",
+      ),
+    );
+    section.append(row);
+  }
+  section.append(
+    el(
+      "small",
+      "Together these contributions total " +
+        volatility.toFixed(3) +
+        " percentage points before rounding. A negative value offset some movement in this sample.",
+    ),
+  );
+  const details = el("details");
+  details.append(
+    el("summary", "Inspect the calculation"),
+    el(
+      "p",
+      "Daily contribution equals each holding’s change in value divided by the prior basket value. We divide its sample covariance with the basket return by basket volatility. This captures changing weights between sessions. The matrix above uses Pearson correlation of individual daily returns.",
+    ),
+  );
+  section.append(details);
 }

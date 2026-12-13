@@ -581,3 +581,70 @@ input[type="range"] {
     font-size: 10px;
   }
 }
+.risk-panel {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+}
+.correlation {
+  border-collapse: separate;
+  border-spacing: 4px;
+  table-layout: fixed;
+  min-width: 280px;
+}
+.correlation th,
+.correlation td {
+  border: none;
+  padding: 12px 2px;
+  text-align: center;
+  border-radius: 5px;
+  position: static;
+}
+.correlation td {
+  background: #1a2438;
+}
+.risk-row {
+  display: grid;
+  grid-template-columns: 55px 1fr 88px;
+  gap: 8px;
+  align-items: center;
+  font:
+    12px ui-monospace,
+    monospace;
+  margin: 14px 0;
+}
+.risk-row span:last-child {
+  text-align: right;
+}
+.risk-rail {
+  position: relative;
+  background: linear-gradient(90deg, #ad85ff14, #76ffd512);
+  height: 18px;
+}
+.risk-rail:before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  width: 1px;
+  background: #c6d6ed;
+}
+.risk-rail div {
+  position: absolute;
+  top: 4px;
+  height: 10px;
+  border-radius: 2px;
+}
+.risk-rail .increase {
+  left: 50%;
+  background: var(--mint);
+}
+.risk-rail .offset {
+  right: 50%;
+  background: var(--violet);
+}
+.risk-panel summary {
+  margin-top: 16px;
+  cursor: pointer;
+  color: var(--mint);
+}

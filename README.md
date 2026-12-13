@@ -8,6 +8,10 @@ A research terminal for scanning a public-company universe, tracing company and 
 
 Explore the October 6, 2026 snapshot in [Market Atlas](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/). Start with Broadcom, replay the last ten sessions on the map, then pin two securities under Compare. Vary the weights to inspect the historical basket path, drawdown and return contributions.
 
+Compare includes a daily return correlation matrix and volatility contributions for two to four positively weighted holdings with at least eight aligned returns. The calculation tracks the drift of each holding as prices change. Small samples are descriptive and should not be extrapolated. Flat series have undefined correlations.
+
+For the optional desktop and mobile smoke test, make Playwright available to Node and install Chrome. Run `node browser-check.cjs` from the project root. Provide the GitHub Pages URL as an argument to test a deployed copy.
+
 The Python batch pipeline joins archived prices and confirmed company stories from sp500.html with annual SEC figures using ticker and issuer ID. The static browser app filters, compares and exports locally. It makes no live quote requests. The Method panel explains the formulas, missing observations and risk of hindsight. Headline keywords measure wording only.
 
 Run from the repository root with Python 3.9+ and Node 24.
