@@ -24,14 +24,31 @@ const fs = require("fs");
     await p.waitForTimeout(400);
     await p.waitForSelector("#detail h2");
     assert.equal(await p.title(), "Patel Research Universe · Market Atlas");
-    assert.equal((await p.innerText(".brand")).trim(), "Patel Research Universe");
+    assert.equal(
+      (await p.innerText(".brand")).trim(),
+      "Patel Research Universe",
+    );
     const click = (s) => p.click(s);
     const title = () => p.textContent("#detail h2");
     assert.equal(await title(), "AVGO");
+    await click(".study .controls button:last-child");
+    assert.match(await p.innerText(".study"), /66 sector peers/);
+    await p.locator(".study input").fill("0");
+    assert.match(await p.innerText(".study-readout"), /AVGO 0.00%/);
+    await p.locator(".study input").press("ArrowRight");
+    assert.equal(await p.inputValue(".study input"), "1");
+    await p.selectOption(".study select", "5");
+    assert.equal(await p.inputValue(".study input"), "4");
+    await click(".study summary");
+    assert.ok(!(await p.innerText(".study details p")).includes("AVGO"));
     await click("#detail button");
     await click("#detail button:nth-of-type(2)");
     await p.fill("#query", "aapl");
     assert.equal(await title(), "AAPL");
+    assert.match(await p.innerText(".study-readout"), /Close .*SMA5/);
+    assert.equal(await p.inputValue(".study select"), "30");
+    await click(".study .controls button:last-child");
+    assert.match(await p.innerText(".study"), /51 sector peers/);
     assert.ok(!(await p.innerText("#detail")).includes("Broadcom"));
     await click("#detail button:nth-of-type(2)");
     await click("#compareNav");
@@ -114,7 +131,10 @@ const fs = require("fs");
     await click("#notice button");
     await p.waitForSelector("#detail h2");
     assert.equal(await p.title(), "Patel Research Universe · Market Atlas");
-    assert.equal((await p.innerText(".brand")).trim(), "Patel Research Universe");
+    assert.equal(
+      (await p.innerText(".brand")).trim(),
+      "Patel Research Universe",
+    );
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

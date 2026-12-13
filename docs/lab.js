@@ -145,3 +145,55 @@ function datedPosition(r, date) {
 }
 if (typeof module !== "undefined")
   module.exports = { basket, peerSummary, datedPosition };
+
+// Hold the peer set fixed for an entire window. A mid-window addition can
+// otherwise change the comparison even if no underlying prices moved.
+function sessionStudy(rows, selected, limit) {
+  const bars = selected.bars;
+  const start = Math.max(0, bars.length - limit);
+  const window = bars.slice(start);
+  const peers = rows
+    .filter(
+      (r) =>
+        r.symbol !== selected.symbol &&
+        r.sector === selected.sector &&
+        Array.isArray(r.bars),
+    )
+    .map((r) => ({ symbol: r.symbol, bars: r.bars.slice(-window.length) }))
+    .filter(
+      (p) =>
+        p.bars.length === window.length &&
+        p.bars.every(
+          ([day, v], i) => day === window[i][0] && Number.isFinite(v) && v > 0,
+        ),
+    );
+  const enough = peers.length >= 5;
+  const points = window.map(([date, close], i) => {
+    const fullIndex = start + i;
+    const sma =
+      fullIndex < 4
+        ? null
+        : bars
+            .slice(fullIndex - 4, fullIndex + 1)
+            .reduce((sum, b) => sum + b[1], 0) / 5;
+    const returns = peers
+      .map((p) => 100 * (p.bars[i][1] / p.bars[0][1] - 1))
+      .sort((a, b) => a - b);
+    function quantile(p) {
+      if (!enough) return null;
+      const j = p * (returns.length - 1),
+        lo = Math.floor(j);
+      return returns[lo] + (returns[Math.ceil(j)] - returns[lo]) * (j - lo);
+    }
+    return {
+      date,
+      close,
+      sma,
+      move: 100 * (close / window[0][1] - 1),
+      median: quantile(0.5),
+      lower: quantile(0.25),
+      upper: quantile(0.75),
+    };
+  });
+  return { points, peers: peers.map((p) => p.symbol), enough };
+}

@@ -67,3 +67,17 @@ The source snapshot was checked with Node.js v24.22.3: **511 deterministic tests
 The public source package intentionally omits local agent skills, internal research-cycle notes, runtime databases, private deployment settings, environment variables and credentials. The application source contains a dated research snapshot; use its displayed timestamps and limitations.
 
 No open-source license is granted by this repository.
+
+## Verification and open research
+
+The interactive price inspector supports keyboard, pointer and touch input. Its sector comparison holds the cohort fixed over the selected range, excludes the selected security, requires at least five peers with matching dates and shows the median and interquartile range of cumulative price changes. Pre-window closes are used for SMA5 warmup when available.
+
+| Area | Public release | Next evidence required |
+| --- | --- | --- |
+| Market data | Dated snapshot, up to 30 closing prices per security | Redistribution rights, exchange calendar, split and dividend reconciliation, stale-data tests and reliable updates |
+| Fundamentals | One annual period per matched issuer | Filing-time history with revisions, period consistency, source reconciliation and sector-specific ratios |
+| News | Confirmed company stories and transparent keyword labels | Wider licensed coverage, duplicate story detection and measured classification accuracy |
+| Portfolio | Aligned historical contributions, risk and correlation | User-selected benchmark, longer samples, transaction costs and stress tests |
+| Strategy research | Visual price replay | Point-in-time universe, walk-forward validation, cost model and reproducible experiment logs |
+
+No institutional adoption or superiority claim is implied. A prospective comparison would require identical tasks, data access, accuracy checks and measured completion times.

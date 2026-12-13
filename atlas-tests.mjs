@@ -80,3 +80,27 @@ test("Zero weights, short samples and repeated dates do not produce a risk matri
   const duplicate = { ...rising, bars: [...rising.bars, rising.bars.at(-1)] };
   assert.equal(basket([duplicate, duplicate], [1, 1]), null);
 });
+const sessionStudy = context.sessionStudy;
+test("Sector band uses a fixed group, excludes self and rejects unmatched sessions", () => {
+  const selected = { ...rising, sector: "X" };
+  const sample = [1, 2, 3, 4, 5].map((i) => ({
+    ...series(String(i), [100, 100, 100, 100, 100 + i]),
+    sector: "X",
+  }));
+  for (const x of sample)
+    x.bars.forEach((b, i) => (b[0] = selected.bars.slice(-5)[i][0]));
+  const rows = [
+    selected,
+    ...sample,
+    { ...selected, sector: "Y", symbol: "Z" },
+    { ...selected, symbol: "bad", bars: selected.bars.slice(0, -1) },
+  ];
+  const result = sessionStudy(rows, selected, 5);
+  assert.equal(result.peers.length, 5);
+  assert.ok(Math.abs(result.points.at(-1).median - 3) < 1e-10);
+  assert.ok(Math.abs(result.points.at(-1).lower - 2) < 1e-10);
+  assert.ok(Math.abs(result.points.at(-1).upper - 4) < 1e-10);
+  assert.equal(result.points[0].sma, (99 + 104 + 108 + 103 + 102) / 5);
+  assert.equal(sessionStudy(rows, selected, 10).points[0].median, null);
+  assert.equal(sessionStudy(rows, selected, 10).points[0].sma, null);
+});

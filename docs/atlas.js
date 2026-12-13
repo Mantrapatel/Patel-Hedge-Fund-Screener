@@ -325,38 +325,6 @@ $("map").onclick = (e) => {
   const p = hit(e);
   if (p) select(p.r);
 };
-function chart(r) {
-  const bars = r.bars,
-    prices = bars.map((b) => b[1]),
-    lo = Math.min(...prices),
-    hi = Math.max(...prices);
-  const x = (i) => 4 + (312 * i) / (bars.length - 1),
-    y = (v) => (hi === lo ? 54 : 102 - (93 * (v - lo)) / (hi - lo));
-  const line = prices.map((v, i) => x(i) + "," + y(v)).join(" ");
-  const avg = prices
-    .slice(4)
-    .map(
-      (_, i) =>
-        x(i + 4) + "," + y(prices.slice(i, i + 5).reduce((a, b) => a + b) / 5),
-    )
-    .join(" ");
-  const host = el("div");
-  host.innerHTML =
-    '<svg role="img" aria-label="Closing prices with dotted five-session average" class="chart" viewBox="0 0 320 112"><defs><linearGradient id="wash" x2="0" y2="1"><stop stop-color="#65ffce" stop-opacity=".25"/><stop offset="1" stop-color="#65ffce" stop-opacity="0"/></linearGradient></defs><polygon fill="url(#wash)" points="4,110 ' +
-    line +
-    ' 316,110"/><polyline stroke="#87fada" fill="none" stroke-width="2" points="' +
-    line +
-    '"/><polyline stroke="#f8d594" fill="none" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="1 5" points="' +
-    avg +
-    '"/></svg>';
-  host.append(
-    el(
-      "small",
-      bars[0][0] + " → " + bars.at(-1)[0] + " · · · SMA5 " + money(r.sma),
-    ),
-  );
-  return host;
-}
 function detail() {
   const d = $("detail"),
     r = current;

@@ -648,3 +648,49 @@ input[type="range"] {
   cursor: pointer;
   color: var(--mint);
 }
+.study {
+  margin: 16px 0;
+  border-block: 1px solid var(--line);
+  padding: 12px 0;
+}
+.study select {
+  min-height: 34px;
+  padding: 5px 10px;
+}
+.study .controls {
+  margin: 10px 0;
+}
+.study .controls button {
+  padding: 8px 4px;
+}
+.study svg {
+  cursor: crosshair;
+  touch-action: pan-y;
+}
+.study input {
+  display: block;
+  min-height: 28px;
+}
+.study-readout {
+  padding: 9px 12px;
+  border-left: 2px solid var(--mint);
+  background: #142237;
+  margin: 6px 0 10px;
+}
+.study-readout strong {
+  display: block;
+  font:
+    13px/1.6 ui-monospace,
+    monospace;
+}
+.study summary {
+  font-size: 12px;
+  color: var(--mint);
+  cursor: pointer;
+  margin-top: 8px;
+}
+.study details p {
+  font:
+    11px/1.7 ui-monospace,
+    monospace;
+}
