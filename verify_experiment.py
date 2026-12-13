@@ -1,5 +1,6 @@
 """Reconstruct Strategy Lab exports using a decimal cash and share ledger."""
 from functools import lru_cache
+import hashlib
 import json
 import re
 import sys
@@ -30,8 +31,37 @@ def archive_rows():
     return json.loads(archive.read_text(), parse_float=D)["rows"]
 
 
-def verify(record):
-    require(record["version"] == 1, "Unsupported export format")
+def compare_source(payload, record):
+    require(len(payload) <= 1000000, "CSV too large")
+    if record["version"] == 2:
+        require(hashlib.sha256(payload).hexdigest() == record["csvSha256"],
+                "CSV bytes differ from the imported file")
+    lines = payload.decode("utf-8-sig").strip().split("\n")
+
+    def fields(line):
+        return [re.sub(r'^"([^"]*)"$', r'\1', v.strip()) for v in line.split(",")]
+
+    keys = [k.lower() for k in fields(lines[0])]
+    require(sorted(keys) == ["close", "date", "symbol"], "Incorrect CSV columns")
+    require(len(lines)-1 == len(record["bars"]), "CSV row count mismatch")
+    for i, (line, (day, price)) in enumerate(zip(lines[1:], record["bars"]), 2):
+        values = fields(line)
+        require(len(values) == 3, f"CSV row {i} malformed")
+        row = dict(zip(keys, values))
+        require(row["symbol"].upper() == record["symbol"], f"CSV ticker mismatch on row {i}")
+        require(row["date"] == day, f"CSV date mismatch on row {i}")
+        require(re.fullmatch(r"[0-9]+(?:[.][0-9]+)?", row["close"]) and
+                float(row["close"]) == float(price), f"CSV close mismatch on row {i}")
+
+
+def verify(record, original=None):
+    require(type(record["version"]) is int and record["version"] in (1,2), "Unsupported export format")
+    local = record["source"] == "local CSV"
+    if record["version"] == 2:
+        require(local and re.fullmatch("[0-9a-f]{64}",record["csvSha256"]), "Invalid CSV fingerprint")
+    if original is not None:
+        require(local, "CSV is only applicable to local experiments")
+        compare_source(original,record)
     symbol = record["symbol"]
     require(re.fullmatch(r"[A-Z.-]+", symbol), "Invalid ticker")
     bars, settings, model = (record[k] for k in ("bars", "settings", "model"))
@@ -88,12 +118,22 @@ def verify(record):
     check(model, dict(net=net-100, gross=gross-100, hold=hold-100, trades=orders,
                       drawdown=draw, holdDrawdown=benchmark_draw, drag=gross-net,
                       exposure=D(100)*exposed/(len(model["log"])-1)), "Summary")
-    return f"{symbol} verified {len(model['log'])} closes and {orders} orders"
+    scope = "archive matched"
+    if local:
+        scope = "math only, ticker and source unverified"
+        if original is not None:
+            scope = "original CSV matched" if record["version"] == 2 else "legacy CSV rows matched, no fingerprint"
+    return f"{symbol} · {scope} · {len(model['log'])} closes and {orders} orders"
 
 
 if __name__ == "__main__":
     try:
         content = Path(sys.argv[1]).read_text() if len(sys.argv)>1 else sys.stdin.read()
-        print(verify(json.loads(content, parse_float=D)))
+        require(len(sys.argv)<=3,"Expected an experiment JSON and optional CSV")
+        original = None
+        if len(sys.argv)==3:
+            with Path(sys.argv[2]).open("rb") as f:
+                original = f.read(1000001)
+        print(verify(json.loads(content, parse_float=D), original))
     except (ValueError, KeyError, TypeError, IndexError, DecimalException, OSError) as error:
         sys.exit(f"Verification failed — {error}")

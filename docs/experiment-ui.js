@@ -1,6 +1,7 @@
 const experiment = (() => {
   let owner = null,
     uploaded = null,
+    fingerprint = null,
     version = 0,
     loading = false,
     problem = "";
@@ -10,6 +11,7 @@ const experiment = (() => {
   function reset() {
     version++;
     uploaded = null;
+    fingerprint = null;
     loading = false;
     problem = "";
     input.value = "";
@@ -20,11 +22,19 @@ const experiment = (() => {
     const token = ++version;
     loading = true;
     uploaded = null;
+    fingerprint = null;
     problem = "";
     refresh();
     try {
       if (file.size > 1000000) throw Error("Choose a CSV smaller than 1 MB.");
-      const text = await file.text();
+      const bytes = await file.arrayBuffer();
+      if (token !== version) return;
+      const digest = await crypto.subtle.digest("SHA-256", bytes);
+      if (token !== version) return;
+      fingerprint = Array.from(new Uint8Array(digest), (b) =>
+        b.toString(16).padStart(2, "0"),
+      ).join("");
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
       if (token !== version) return;
       uploaded = readHistory(
         text,
@@ -71,7 +81,9 @@ const experiment = (() => {
     }
     source.textContent =
       (uploaded
-        ? "Local file · Unverified · Other views still use the archive"
+        ? "Local file · SHA-256 " +
+          fingerprint.slice(0, 12) +
+          "… · Unverified · Other views still use the archive"
         : "Archived prices") +
       " · " +
       bars.length +
@@ -226,7 +238,8 @@ const experiment = (() => {
     };
     const symbol = owner.symbol;
     const record = {
-      version: 1,
+      version: uploaded ? 2 : 1,
+      ...(uploaded ? { csvSha256: fingerprint } : {}),
       symbol,
       source: uploaded ? "local CSV" : owner.source,
       settings,

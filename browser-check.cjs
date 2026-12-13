@@ -148,7 +148,41 @@ const fs = require("fs");
       input: JSON.stringify(record),
       encoding: "utf8",
     });
-    assert.match(replay, /AAPL verified/);
+    assert.match(replay, /math only, ticker and source unverified/);
+    const path = require("node:path");
+    const tmp = fs.mkdtempSync(
+      path.join(require("node:os").tmpdir(), "pru-check-"),
+    );
+    const sourcePath = path.join(tmp, "source.csv");
+    const jsonPath = path.join(tmp, "experiment.json");
+    const verify = () =>
+      execFileSync("python3", ["verify_experiment.py", jsonPath, sourcePath], {
+        encoding: "utf8",
+        stdio: "pipe",
+      });
+    try {
+      const raw = file("AAPL").buffer;
+      fs.writeFileSync(sourcePath, raw);
+      fs.writeFileSync(jsonPath, JSON.stringify(record));
+      assert.match(verify(), /original CSV matched/);
+      fs.appendFileSync(sourcePath, "\n");
+      assert.throws(verify, /CSV bytes differ/);
+      fs.writeFileSync(sourcePath, raw);
+      fs.writeFileSync(jsonPath, JSON.stringify({ ...record, symbol: "AVGO" }));
+      assert.throws(verify, /ticker mismatch/);
+      const altered = structuredClone(record);
+      altered.bars[0][1] += 1;
+      fs.writeFileSync(jsonPath, JSON.stringify(altered));
+      assert.throws(verify, /close mismatch/);
+      const legacy = { ...record, version: 1 };
+      delete legacy.csvSha256;
+      fs.writeFileSync(jsonPath, JSON.stringify(legacy));
+      assert.match(verify(), /legacy CSV rows matched/);
+    } finally {
+      for (const name of [sourcePath, jsonPath])
+        if (fs.existsSync(name)) fs.unlinkSync(name);
+      fs.rmdirSync(tmp);
+    }
     assert.equal(record.symbol, "AAPL");
     assert.equal(record.model.log.length, 28);
     assert.equal(record.settings.rule, "reversal");
