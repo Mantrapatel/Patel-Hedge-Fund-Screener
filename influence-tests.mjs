@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {extractInfluenceRelations,companyInfluence,influenceSafeURL} from './influence.mjs';
+import {articleData} from './core.mjs';
+// Fictional test entities. Never loaded into live reports.
+const alpha={symbol:'FICTA',name:'Alpha Robotics',verdict:'WATCH'},beta={symbol:'FICTB',name:'Beta Systems'};
+const source=(text,over={})=>({contentRead:true,subjectConfirmed:true,eventMatch:true,url:'https://example.com/event',influenceRelations:extractInfluenceRelations(text),...over});
+const run=(text,over={})=>companyInfluence({...alpha,sources:[source(text,over)]},[alpha,beta]);
+test('explicit competitor link remains conditional and leaves verdict unchanged',()=>{const r=run('Alpha Robotics competes with Beta Systems.');assert.equal(r.edges[0].symbol,'FICTB');assert.match(r.edges[0].needs,/capacity/);assert.equal(r.edges[0].direction,'Economic sign conditional / not established');assert.equal(alpha.verdict,'WATCH');});
+test('subsidiary maps to parent without assuming 100% ownership economics',()=>{const r=run('Alpha Robotics is a subsidiary of Beta Systems.');assert.equal(r.edges[0].pattern,'subsidiary');assert.match(r.edges[0].needs,/minority/);});
+test('parent case can see child exposure',()=>{const r=run('Beta Systems is a subsidiary of Alpha Robotics.');assert.equal(r.edges[0].company,'Beta Systems');});
+test('supplier and customer directions retain named roles',()=>{assert.match(run('Alpha Robotics is a supplier to Beta Systems.').edges[0].basis,/supplier/);assert.match(run('Alpha Robotics is a customer of Beta Systems.').edges[0].basis,/customer/);});
+test('completed acquisition differs from proposed acquisition',()=>{assert.equal(run('Alpha Robotics acquired Beta Systems.').edges.length,1);assert.equal(run('Alpha Robotics plans to acquire Beta Systems.').edges.length,0);});
+test('negated, hypothetical and former relationships do not create edges',()=>{for(const text of ['Alpha Robotics does not compete with Beta Systems.','If Alpha Robotics acquired Beta Systems, profits might rise.','Alpha Robotics formerly acquired Beta Systems.','Alpha Robotics may be a subsidiary of Beta Systems.'])assert.equal(run(text).edges.length,0);});
+test('co-mentions and sector peers are not relationships',()=>assert.equal(run('Alpha Robotics and Beta Systems report results in technology.').edges.length,0));
+test('unread, mismatched, unknown-match and unattributed sources excluded',()=>{for(const over of [{contentRead:false},{subjectConfirmed:false},{eventMatch:false},{eventMatch:undefined},{url:'javascript:alert(1)'}])assert.equal(run('Alpha Robotics competes with Beta Systems.',over).edges.length,0);});
+test('duplicate assertions do not create multiple exposures',()=>{const s=source('Alpha Robotics competes with Beta Systems.');assert.equal(companyInfluence({...alpha,sources:[s,s]},[alpha,beta]).edges.length,1);});
+test('ambiguous and unknown entities receive no ticker',()=>{const row={...alpha,sources:[source('Alpha Robotics competes with Beta Systems.')]};assert.equal(companyInfluence(row,[alpha,beta,{...beta,symbol:'FICTC'}]).edges[0].symbol,null);assert.equal(companyInfluence(row,[alpha]).edges[0].symbol,null);});
+test('event and company isolation',()=>{const row={...alpha,sources:[source('Alpha Robotics competes with Beta Systems.')]};assert.equal(companyInfluence(row,[alpha,beta],'https://example.com/other').edges.length,0);assert.equal(companyInfluence({...row,name:'Unrelated Company'},[alpha,beta]).edges.length,0);});
+test('unsafe URLs and credential URLs rejected',()=>{for(const u of ['javascript:alert(1)','https://user:pass@example.com/','data:text/html,x'])assert.equal(influenceSafeURL(u),null);});
+test('injection is data and cannot invent a recognized pattern',()=>assert.equal(companyInfluence({...alpha,sources:[{...source(''),influenceRelations:[{type:'<script>',from:alpha.name,to:beta.name}]}]},[alpha,beta]).edges.length,0));
+test('source assertion coverage not a price prediction',()=>{const r=run('Alpha Robotics competes with Beta Systems.');assert.match(r.limitation,/No edge changes/);assert.equal(r.checks.find(p=>p.id==='input').automatic,false);});
+test('parser output is bounded',()=>assert.ok(extractInfluenceRelations(Array.from({length:100},(_,i)=>`Alpha Robotics competes with Company${i} Systems.`).join('\n')).length<=24));
+test('backend reads relationship from full content beyond short excerpt',()=>{const html='<title>Alpha Robotics reports results</title><article>'+('Alpha Robotics reports revenue of $50 million and earnings improvement. '.repeat(35))+'Alpha Robotics is a supplier to Beta Systems.</article>';const s=articleData(html,'https://example.com/news','2026-11-03T12:00:00Z',{title:'Alpha Robotics reports results',company:{name:'Alpha Robotics',nameKey:'alpha robotics'}});assert.equal(s.contentRead,true);assert.ok(s.influenceRelations.some(x=>x.type==='supplier'));});
+
+test('corporate initials and ampersands survive sentence boundaries',()=>{const x=extractInfluenceRelations('Arthur Z. Example & Co. today announced that it has acquired Winter & Fiction LLP.');assert.equal(x.length,1);assert.equal(x[0].from,'Arthur Z. Example & Co');assert.equal(x[0].to,'Winter & Fiction LLP');});

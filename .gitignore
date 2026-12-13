@@ -1,0 +1,16 @@
+dist/
+page.mjs
+node_modules/
+.sites-runtime/
+initial-scan.json
+button-scan.json
+*.tar.gz
+sp500.mjs
+index-universe.mjs
+
+# Local secrets and runtime state
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*

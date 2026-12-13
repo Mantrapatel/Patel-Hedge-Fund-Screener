@@ -1,0 +1,19 @@
+{
+  "name": "hedge-catalyst-discovery",
+  "private": true,
+  "type": "module",
+  "version": "1.10.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "test": "node build.mjs && node --test \"*tests.mjs\""
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "drizzle-kit": "^0.31.11",
+    "drizzle-orm": "^0.45.3"
+  },
+  "packageManager": "pnpm@11.19.0"
+}
