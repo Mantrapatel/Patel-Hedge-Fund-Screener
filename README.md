@@ -2,9 +2,28 @@
 
 A research terminal for scanning a public-company universe, tracing company and event claims to sources, and keeping missing evidence visibly unresolved. This is a software project and research prototype, not an investment product.
 
-[Open Patel Hedge Fund](https://hedge-catalyst-discovery.mpatel398.chatgpt.site)
+[Open Patel Hedge Fund](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/)
 
-## What it includes
+## Market Atlas · Public edition
+
+Explore the October 6, 2026 snapshot in [Market Atlas](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/). Start with Broadcom, replay the last ten sessions on the map, then pin two securities under Compare. Vary the weights to inspect the historical basket path, drawdown and return contributions.
+
+The Python batch pipeline joins archived prices and confirmed company stories from sp500.html with annual SEC figures using ticker and issuer ID. The static browser app filters, compares and exports locally. It makes no live quote requests. The Method panel explains the formulas, missing observations and risk of hindsight. Headline keywords measure wording only.
+
+Run from the repository root with Python 3.9+ and Node 24.
+
+```sh
+python3 screener.py
+python3 -m unittest test_screener
+node --test atlas-tests.mjs
+python3 -m http.server 8000 --directory docs
+```
+
+The financial CSV and adapted financial data in docs/screen.json are credited to [DataHub / datasets](https://github.com/datasets/s-and-p-500-companies-financials/tree/58cbd56a6e7069019a946fe369b62bfc709eba01) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The extract was filtered to matching securities and filings, with margins calculated from reported figures. See the individual company source links and [constituent list](https://github.com/datasets/s-and-p-500-companies). The archive has uneven coverage. It cannot establish investment performance.
+
+## Extended Node application
+
+The following server features are available when running the Node app separately.
 
 - A sourced, S&P 500-derived company universe with explicit membership and coverage limitations.
 - A company and catalyst research workflow that separates discovered headlines from read source content and keeps company/event identity attached to results.
@@ -18,7 +37,7 @@ The code uses public endpoints and pages from Nasdaq Trader, S&P Global, Yahoo F
 
 A scan may stop at its request/time budget. Completed rows can be retained while unattempted rows remain unresolved. Index membership may change after retrieval. The project has **not** validated a predictive edge, investment performance, or guaranteed return. It does not place trades or connect to a broker. Options calculations require manual inputs and contract terms; they are not an option chain or an execution quote.
 
-## Free deployment
+## Optional Node deployment
 
 [Deploy to Render](https://render.com/deploy?repo=https://github.com/Mantrapatel/Patel-Hedge-Fund-Screener)
 
