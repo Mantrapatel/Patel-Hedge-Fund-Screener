@@ -44,3 +44,17 @@ test('source ledger labels title/time matches with unmatched excerpts as context
 test('Makeover v1 keeps research summaries in-page and cites sources by name below the finding',()=>{const news=fs.readFileSync(new URL('./newsdesk-client.js',import.meta.url),'utf8'),workflow=fs.readFileSync(new URL('./workflow-client.js',import.meta.url),'utf8'),insiders=fs.readFileSync(new URL('./terminal-dashboard.js',import.meta.url),'utf8');assert.match(news,/node\('h3',x\.title\)/);assert.match(news,/Source · /);assert.doesNotMatch(news,/link\(x\.title,x\.url\)/);assert.match(workflow,/hostname\.replace/);assert.doesNotMatch(workflow,/Read supporting passage/);assert.match(insiders,/Open SEC filing index/);assert.doesNotMatch(insiders,/Transaction XML/);});
 
 test('workflow snapshots preserve issuer identity evidence without altering the company-event key',()=>{const source='https://example.com/constituents.csv',original={...row,cik:'0000354190',cikSource:source};const saved=workflowSnapshot(original,'2026-10-03T14:00:00Z','2026-10-04T12:00:00Z');assert.equal(saved.row.cik,'0000354190');assert.equal(saved.row.cikSource,source);assert.equal(saved.key,workflowKey(original));assert.equal(workflowKey(saved.row),saved.key);});
+
+import {workflowVenue} from './workflow.mjs';
+test('case header follows matching directory identity and clears on switch or conflict',()=>{
+ const source=fs.readFileSync(new URL('./terminal-dashboard.js',import.meta.url),'utf8');
+ const render=source.slice(source.indexOf('function selectionLabel()'),source.indexOf('function refreshContext()'));
+ const detail={dataset:{}},ctx=vm.createContext({workflowVenue,location:{hash:'#overview'},R:{},selectedReportAt:null,selectedSavedAt:null,selectedOrigin:null,selectedFollowReport:false,selectedEventKey:null,terminalSelectionLabel:()=>'',at:()=>'',E:()=>detail});
+ const company={symbol:'FIX.A',quoteSymbol:'FIX-A',venue:'NASDAQ'};
+ for(const [row,expected] of [[{symbol:'FIX.A',company},'NASDAQ'],[{symbol:'OTHER',company},'VENUE UNKNOWN'],[{symbol:'OTHER',exchange:'NYSE'},'NYSE'],[{symbol:'FIX.A',venue:'NYSE',company},'VENUE UNKNOWN'],[{symbol:'NONE'},'VENUE UNKNOWN']]){
+  ctx.selected=row;
+  vm.runInContext(render+';selectionLabel()',ctx);
+  assert.equal(detail.textContent.split(' · ')[3],expected);
+  assert.equal(workflowVenue(row),expected);
+ }
+});

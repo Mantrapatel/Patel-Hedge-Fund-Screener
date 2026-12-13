@@ -1,4 +1,13 @@
 // Company/event identity and saved snapshots. These functions never qualify a trade.
+export function workflowVenue(row){
+ const normalize=value=>typeof value==='string'?value.trim().toUpperCase().replaceAll('.','-'):'';
+ const symbol=normalize(row?.symbol),company=row?.company;
+ if(!symbol)return 'VENUE UNKNOWN';
+ const ids=[company?.symbol,company?.quoteSymbol].filter(Boolean);
+ const listing=ids.length&&ids.every(id=>normalize(id)===symbol)?company.venue:null;
+ const values=[row.venue,row.exchange,listing].filter(v=>typeof v==='string'&&v.trim()&&!/^(unknown|n\/a)$/i.test(v.trim())).map(v=>v.trim().toUpperCase());
+ return new Set(values).size===1?values[0]:'VENUE UNKNOWN';
+}
 export function workflowURL(value){try{const u=new URL(value);if(u.protocol!=='https:'||u.username||u.password)return null;u.hash='';for(const key of [...u.searchParams.keys()])if(/^utm_|^\.tsrc$/.test(key))u.searchParams.delete(key);return u.href;}catch{return null;}}
 export function workflowSources(input){
  const merged=new Map();
