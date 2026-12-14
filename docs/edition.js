@@ -178,6 +178,11 @@ function showEdition(snapshot) {
       "End-of-day prices, not intraday quotes. Updates depend on publisher availability. Historical price adjustments may vary. The filing feed is partial and separate from the October headline archive.",
     ),
   );
+  info.append(
+    link("Refresh history · GitHub Actions",
+      "https://github.com/Mantrapatel/Patel-Stock-Universe/actions/workflows/daily-market.yml"),
+    el("p", "Checks scheduled at 03:27 and 12:27 UTC daily, plus 22:43 UTC on weekdays. A successful check can keep the same close. Use the date above for price freshness."),
+  );
   box.append(info, choice);
   $("news").replaceChildren(
     new Option("All activity", ""),
