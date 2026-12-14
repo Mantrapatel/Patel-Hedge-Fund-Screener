@@ -104,15 +104,19 @@ def unique(rows, key):
     return result
 
 
-def prices(path, now, published):
-    # A later download cannot turn an intraday observation into a closing price.
+def release_time(published, now):
     require(isinstance(published, str) and re.fullmatch(
         r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z", published),
-        "Invalid price release time")
+        "Invalid release time")
     release = datetime.strptime(published, "%Y-%m-%dT%H:%M:%S" +
                                 (".%f" if "." in published else "") + "Z").replace(tzinfo=timezone.utc)
-    require(release.tzinfo is not None and release <= now, "Invalid price release time")
-    release = release.astimezone(NY)
+    require(release.tzinfo is not None and release <= now, "Invalid release time")
+    return release
+
+
+def prices(path, now, published):
+    # A later download cannot turn an intraday observation into a closing price.
+    release = release_time(published, now).astimezone(NY)
     first = (now.date()-timedelta(days=140)).isoformat().encode()
     result = defaultdict(dict)
     with zipfile.ZipFile(path) as z:

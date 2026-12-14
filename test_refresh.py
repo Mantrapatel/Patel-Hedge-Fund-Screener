@@ -1,3 +1,5 @@
+import check_market_update as updates
+import hashlib
 import csv
 import subprocess
 from refresh import reference, INDEX
@@ -12,6 +14,66 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from refresh import TARGET, NY, build, unique, filing_links, prices, PRICES, market_days
 from statistics import mean
+
+
+class UpdateTests(unittest.TestCase):
+    def setUp(self):
+        self.now = datetime.fromisoformat("2026-12-15T23:00:00+00:00")
+        self.prices = dict(url=updates.PRICE_URL + "8", updated="2026-12-13T23:00:00Z",
+                           license=updates.LICENSE)
+        self.meta = dict(ref=PRICES, licenseName=updates.LICENSE, currentVersionNumber=9,
+                         lastUpdated="2026-12-15T20:30:00Z")
+        self.run = dict(status="completed", conclusion="success", created_at="2026-12-15T12:00:00Z")
+
+    def test_skip_and_defer(self):
+        def decide(**changes):
+            return updates.decision(self.prices, dict(self.meta, **changes), [self.run], self.now)
+        self.assertEqual(decide(), "ready")
+        self.assertEqual(decide(lastUpdated="2026-12-15T22:45:00Z"), "defer")
+        self.assertEqual(decide(currentVersionNumber=8, lastUpdated=self.prices["updated"]), "current")
+        for invalid in [dict(currentVersionNumber=7), dict(currentVersionNumber=8),
+                        dict(ref="other"), dict(licenseName="changed"),
+                        dict(lastUpdated="2026-12-16T00:00:00Z"),
+                        dict(lastUpdated="2026-12-12T00:00:00Z")]:
+            with self.assertRaises(ValueError):
+                decide(**invalid)
+
+    def test_prevent_repeat(self):
+        for change, expected in [
+            (dict(status="queued"), "busy"),
+            (dict(status="in_progress"), "busy"),
+            (dict(conclusion="failure"), "review-failure"),
+            (dict(created_at="2026-12-15T21:30:00Z"), "review-unpublished"),
+        ]:
+            runs = [dict(self.run, **change)]
+            self.assertEqual(updates.decision(self.prices, self.meta, runs, self.now), expected)
+
+    def test_dispatch_guard(self):
+        raw = json.dumps(dict(sources=dict(prices=self.prices), asOf="2026-12-11")).encode()
+        blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+        records = dict(workflow_runs=[self.run])
+        repo = dict(id=1494807068, private=False, default_branch="main")
+        with patch.object(updates, "TARGET") as target, patch.object(updates, "fetch") as fetch, \
+                patch.object(updates, "check_head", return_value="a"*40), \
+                patch.object(updates, "github") as github, patch.object(updates, "datetime") as dt, \
+                patch.object(updates.subprocess, "run") as run:
+            dt.now.return_value = self.now
+            target.read_bytes.return_value = raw
+            fetch.return_value.read_bytes.return_value = json.dumps(self.meta).encode()
+            base = [dict(sha=blob), records, repo, dict(state="active")]
+            github.side_effect = base[:2]
+            self.assertEqual(updates.check()["state"], "ready")
+            github.side_effect = base + [dict(workflow_runs=[dict(self.run, status="queued")])]
+            with self.assertRaisesRegex(ValueError, "state changed"):
+                updates.check(True)
+            github.side_effect = [dict(sha="wrong")]
+            with self.assertRaisesRegex(ValueError, "snapshot differs"):
+                updates.check(True)
+            run.assert_not_called()
+            github.side_effect = base + [records]
+            self.assertEqual(updates.check(True)["state"], "requested")
+            run.assert_called_once_with(["gh", "workflow", "run", "daily-market.yml", "--repo",
+                                         updates.REPO, "--ref", "main"], check=True, timeout=30)
 
 
 class DailyTests(unittest.TestCase):
