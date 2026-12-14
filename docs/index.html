@@ -11,6 +11,9 @@
     <link rel="stylesheet" href="atlas.css" />
     <link rel="stylesheet" href="drawdown.css" />
     <script defer src="lab.js"></script>
+    <link rel="stylesheet" href="portfolio-print.css" />
+    <script defer src="portfolio-print.js"></script>
+    <script defer src="portfolio.js"></script>
     <script defer src="analysis-ui.js"></script>
     <script defer src="study.js"></script>
     <script defer src="experiment.js"></script>
@@ -155,6 +158,24 @@
                 Choose up to four stocks. The basket stays pinned while you filter the market.
               </p>
               <select id="addHolding" aria-label="Add a stock to the basket"></select>
+              <button id="openPortfolio">Open basket</button>
+              <input type="file" id="loadPortfolio" hidden accept=".json,application/json" />
+              <div id="portfolioActions" hidden>
+                <button class="primary" id="printPortfolio">Print / PDF</button>
+                <button id="savePortfolio">Save basket</button>
+                <button id="saveSnapshot">Save source snapshot</button>
+                <details>
+                  <summary>How to reproduce this report</summary>
+                  <p>Save the basket JSON to reopen it on this edition. Only positive weights are included.
+                  Opening a matching file replaces the pinned stocks. Files stay in your browser.</p>
+                  <p>Save the source snapshot separately for later checks. Run
+                  <code>python3 verify_portfolio.py basket.json snapshot.json</code>
+                  with your downloaded filenames and the
+                  <a href="https://github.com/Mantrapatel/Patel-Stock-Universe/blob/main/verify_portfolio.py" target="_blank" rel="noopener">Python verifier</a>.
+                  A matching calculation does not authenticate the snapshot. Use a trusted copy.</p>
+                </details>
+              </div>
+              <div id="portfolioStatus" role="status"></div>
               <div id="basket"></div>
               <div class="scroll"><table id="compare"></table></div>
             </div>

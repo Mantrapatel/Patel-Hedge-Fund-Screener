@@ -1,6 +1,7 @@
 const allocations = new Map();
 function renderBasket() {
   const host = $("basket");
+  resetPortfolioActions();
   host.replaceChildren();
   const items = [...pinned];
   const picker = $("addHolding");
@@ -30,6 +31,7 @@ function renderBasket() {
   const result = el("div");
   const inputs = [];
   function recalculate() {
+    resetPortfolioActions();
     result.replaceChildren();
     const values = inputs.map((input) => input.valueAsNumber);
     const model = basket(items, values);
@@ -44,6 +46,7 @@ function renderBasket() {
       );
       return;
     }
+    showPortfolioActions(items, values);
     const { dates, path, parts, volatility, drawdown, change } = model;
     result.append(
       el(

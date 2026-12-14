@@ -12,6 +12,18 @@ Inside the drawdown ranks declines by depth. Choose a trough to see the peak, fi
 
 Compare includes a daily return correlation matrix and volatility contributions for two to four positively weighted holdings with at least eight aligned returns. The calculation tracks the drift of each holding as prices change. Small samples are descriptive and should not be extrapolated. Flat series have undefined correlations.
 
+### Reproduce a portfolio study
+
+Under **Compare**, add one to four securities and adjust their relative weights. Use **Print / PDF** for the attributed research sheet, **Save basket** for the machine-readable record and **Save source snapshot** for a separate reference copy. Only positively weighted positions are exported. Open an unchanged basket against matching data to restore its weights. The browser recalculates the model before replacing any selections.
+
+Run the following with Python 3.9 or newer, substituting the downloaded filenames.
+
+```sh
+python3 -B verify_portfolio.py basket.json snapshot.json
+```
+
+Omit the second path to check against the corresponding daily or archived snapshot in this checkout. The verifier independently recalculates the price path, drawdown episodes, returns, volatility, attribution and pairwise correlations. Calculated values allow small floating-point differences. Identity, dates and prices must match. Use an independently trusted snapshot for validation. Anyone can edit both files, and proportional changes to all input weights leave the same portfolio. No digital signature or provider certification is implied.
+
 For the optional desktop and mobile smoke test, make Playwright available to Node and install Chrome. Run `node browser-check.cjs` from the project root. Provide the GitHub Pages URL as an argument to test a deployed copy.
 
 The daily edition uses up to 60 end-of-day closes per security. The date in the header identifies the actual last close. The [October 2026 archive](https://mantrapatel.github.io/Patel-Stock-Universe/?archive=1) retains its own original prices and headlines. The daily edition keeps recent filing activity separate from news sentiment. Neither mode provides intraday prices. The Method panel explains the formulas, missing observations and risk of hindsight. Headline keywords measure wording only.

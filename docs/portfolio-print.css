@@ -1,0 +1,51 @@
+#portfolio-print { display: none }
+@page portfolio { margin: 13mm 15mm }
+@media print {
+  body:has(> #portfolio-print) { margin: 0; min-height: auto; background: white }
+  body:has(> #portfolio-print) > :not(#portfolio-print) { display: none !important }
+  #portfolio-print {
+    page: portfolio;
+    display: block;
+    background: #fff;
+    color: #10161b;
+    font: 9pt/1.35 var(--grotesk);
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  #portfolio-print :is(.folio-rule,.folio-tail,.folio-mast) {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4mm;
+  }
+  #portfolio-print .folio-mast { border-bottom: 2pt solid; padding-bottom: 2mm }
+  #portfolio-print .folio-mast strong { font-size: 13pt; letter-spacing: -.04em }
+  #portfolio-print :is(.folio-rule,.folio-range,.folio-tail,.folio-mast span,.folio-kpi span) {
+    font: 8pt/1.35 var(--mono);
+    color: #3d5350;
+    white-space: pre-wrap;
+  }
+  #portfolio-print h1 { font: 35pt/1 var(--serif); margin: 4mm 0 1.5mm; letter-spacing: -.05em }
+  #portfolio-print .folio-kpi {
+    display: grid;
+    grid-template-columns: repeat(4,1fr);
+    margin: 4mm 0;
+    padding: 3mm;
+    background: #10161b;
+    color: white;
+  }
+  #portfolio-print .folio-kpi span { color: #daff53; text-transform: uppercase }
+  #portfolio-print .folio-kpi strong { display: block; font: 500 18pt var(--grotesk); letter-spacing: -.045em }
+  #portfolio-print .folio-rule { margin: 4mm 0 2mm }
+  #portfolio-print .folio-rule b { font: 600 11pt var(--grotesk); letter-spacing: -.03em; color: #11181b }
+  #portfolio-print svg { display: block; width: 100%; font: 10.5px var(--mono); fill: #435451 }
+  #portfolio-print p { margin: 2mm 0; font-size: 8.6pt; color: #34413e }
+  #portfolio-print table { white-space: normal; font: 8.4pt var(--mono); border-block: 1pt solid }
+  #portfolio-print :is(th,td) { padding: 1.75mm 1mm; background: white; position: static; color: inherit }
+  #portfolio-print th { font: 600 8.2pt var(--grotesk); white-space: nowrap }
+  #portfolio-print td:first-child { width: 39%; font: 8.5pt var(--grotesk) }
+  #portfolio-print td:not(:first-child) { white-space: nowrap }
+  #portfolio-print .folio-links { display: flex; gap: 1mm 4mm; flex-wrap: wrap }
+  #portfolio-print a { text-decoration: underline; font-size: 8.3pt; color: #005b43 }
+  #portfolio-print .folio-tail { border-top: 1pt solid; margin-top: 4mm; padding-top: 2mm }
+}

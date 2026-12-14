@@ -9,3 +9,14 @@
 .dd-dates div:nth-child(2) { text-align:center; color:var(--violet); }
 .dd-holding { display:grid; grid-template-columns:52px 1fr 86px; align-items:center; gap:6px; margin:10px 0; font:12px ui-monospace,monospace; }
 .dd-holding span:last-child { text-align:right; }
+#compareView #addHolding { max-width: min(58%, 340px); margin-right: 6px; }
+#portfolioActions { margin: 0 20px 16px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+#portfolioActions details { flex-basis: 100%; font-size: 13px; color: var(--fade); overflow-wrap: anywhere; }
+#portfolioActions summary { font: 12px var(--mono); padding: 5px 0; }
+#portfolioStatus:not(:empty) { padding: 12px 20px; border-top: 1px solid var(--line); font: 12px/1.5 var(--mono); }
+#openPortfolio { margin: 0 0 14px; }
+@media(max-width: 520px) {
+  #compareView #addHolding { margin-left: 12px; max-width: calc(100% - 145px); }
+  #portfolioActions { margin-inline: 12px; }
+  #portfolioActions button { flex: 1 1 auto; font-size: 12px; }
+}

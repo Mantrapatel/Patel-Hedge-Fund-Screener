@@ -75,6 +75,41 @@ const fs = require("fs");
     await click("#compareNav");
     assert.match(await p.innerText("#compare"), /AVGO.*AAPL/);
     assert.match(await p.innerText("#basket"), /Contribution/);
+    async function saveReport(selector) {
+      const [download] = await Promise.all([p.waitForEvent("download"), click(selector)]);
+      return download.path();
+    }
+    await p.locator("#basket input").first().fill("26");
+    await p.evaluate(() => {
+      window.print = () => document.querySelector("#portfolio-print").dataset.printed = "yes";
+    });
+    await click("#printPortfolio");
+    await p.emulateMedia({media: "print"});
+    const printed = p.locator("#portfolio-print[data-printed=yes]");
+    assert.equal(await printed.isVisible(), true);
+    assert.match(await printed.innerText(), /AVGO/);
+    assert.match(await printed.innerText(), /AAPL/);
+    assert.equal(await p.locator("#app").isVisible(), false);
+    await p.emulateMedia({media: "screen"});
+    await p.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+    assert.equal(await printed.count(), 0);
+    const reportPath = await saveReport("#savePortfolio");
+    const snapPath = await saveReport("#saveSnapshot");
+    const portfolioFile = JSON.parse(fs.readFileSync(reportPath, "utf8"));
+    assert.deepEqual(portfolioFile.holdings.map(h => h.weight), [26,50]);
+    const verifyCommand = require("node:child_process").execFileSync;
+    assert.match(verifyCommand("python3", ["-B", "verify_portfolio.py", reportPath, snapPath],
+      { encoding: "utf8" }), /Portfolio verified/);
+    await click("#clear");
+    await p.setInputFiles("#loadPortfolio", reportPath);
+    await p.getByText(/Recalculated and matched/).waitFor();
+    assert.equal(await p.locator("#basket input").first().inputValue(), "26");
+    portfolioFile.model.change += 1;
+    await p.setInputFiles("#loadPortfolio", {name: "altered.json", mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(portfolioFile))});
+    await p.getByText(/Your basket is unchanged/).waitFor();
+    assert.equal(await p.locator("#basket input").first().inputValue(), "26");
+    await click("#basket button");
     const episodes = p.locator(".drawdowns select");
     const episodeCount = await episodes.locator("option").count();
     if (episodeCount) {
@@ -89,6 +124,7 @@ const fs = require("fs");
     assert(!((await p.innerText(".drawdowns")).includes("AVGO")));
     await p.locator("#basket input").last().fill("0");
     assert.equal(await p.locator(".drawdowns").count(), 0);
+    assert.equal(await p.locator("#portfolioActions").isVisible(), false);
     assert.match(await p.innerText("#basket"), /positive weight/);
     assert.equal(await p.locator(".correlation").count(), 0);
     await click("#basket button");
