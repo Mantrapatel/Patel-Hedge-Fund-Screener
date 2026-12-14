@@ -13,6 +13,7 @@ from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from newsroom import collect
 from screener import ROOT, annual, number, quant
 
 PRICES = 'darkmatternet/s-and-p-500-stocks-25-years-of-data-updated-daily'
@@ -188,6 +189,7 @@ def refresh():
         except (OSError,KeyError,ValueError,subprocess.CalledProcessError,zipfile.BadZipFile) as exc:
             print('Optional filing source unavailable',type(exc).__name__)
         data=build(companies,histories,universe,facts,events,sources,now,previous)
+    collect(data["rows"], now)
     if prior:
         require(data['asOf']>=prior['asOf'],'Price date moved backwards')
         if data['asOf']==prior['asOf'] and all(data['sources'][k]['url']==prior['sources'][k]['url']

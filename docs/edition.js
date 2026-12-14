@@ -1,5 +1,28 @@
 const archived = new URLSearchParams(location.search).get("archive") === "1";
 let edition = null;
+const publishers = {
+  320193: ["AAPL", "Apple", "www.apple.com/newsroom/rss-feed.rss", "www.apple.com"],
+  789019: ["MSFT", "Microsoft", "blogs.microsoft.com/feed/", "blogs.microsoft.com"],
+  1045810: ["NVDA", "NVIDIA", "nvidianews.nvidia.com/releases.xml", "nvidianews.nvidia.com", "blogs.nvidia.com"],
+  1018724: ["AMZN", "Amazon", "www.aboutamazon.com/rss/feed.rss", "www.aboutamazon.com"],
+  1326801: ["META", "Meta", "about.fb.com/news/feed/", "about.fb.com"],
+  1652044: ["GOOG GOOGL", "Google", "blog.google/rss/", "blog.google"],
+};
+
+function verifyRoom(r) {
+  const [symbols, , feed, ...hosts] = publishers[r.issuer] || [];
+  if (!symbols?.split(" ").includes(r.symbol) ||
+      r.room.feed !== "https://" + feed ||
+      !Array.isArray(r.room.posts) || !r.room.posts.length || r.room.posts.length > 3)
+    throw Error("Unknown publisher");
+  for (const post of r.room.posts) {
+    const url = new URL(post.url);
+    if (!hosts.includes(url.host) || post.url !== "https://" + url.host + url.pathname ||
+        !Number.isFinite(Date.parse(post.at)) || Date.parse(post.at) > Date.now())
+      throw Error("Invalid company post");
+  }
+}
+
 function verifyEdition(snapshot) {
   const list = snapshot.rows;
   if (
@@ -39,6 +62,7 @@ function verifyEdition(snapshot) {
   for (const r of list) {
     if (!Array.isArray(r.filings) || !/^\d+$/.test(r.issuer) || r.news.length)
       throw Error("Unverified daily source");
+    if (r.room) verifyRoom(r);
     for (const filing of r.filings) {
       const match = /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/(\d+)\/(\d{18})\/(\d{10}-\d{2}-\d{6})-index\.htm$/.exec(filing.url);
       if (
@@ -137,9 +161,10 @@ function showEdition(snapshot) {
   );
   box.append(info, choice);
   $("news").replaceChildren(
-    new Option("All filing activity", ""),
+    new Option("All activity", ""),
+    new Option("Company posts (" + rows.filter((r) => r.room).length + ")", "posts"),
     new Option("Recent SEC activity", "has"),
   );
-  $("news").setAttribute("aria-label", "Recent SEC activity");
+  $("news").setAttribute("aria-label", "Company posts and SEC activity");
   $("restore").textContent = "Return to daily prices";
 }

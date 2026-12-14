@@ -274,12 +274,34 @@ const fs = require("fs");
         ),
       );
     }
+    const posted = companies.filter((r) => r.room);
+    if (posted.length) {
+      await p.selectOption("#news", "posts");
+      for (const r of posted) {
+        await p.fill("#query", r.symbol);
+        assert.equal(await title(), r.symbol);
+        const links = p.locator(".newsroom .story a");
+        assert.equal(await links.count(), r.room.posts.length);
+        for (const [i, post] of r.room.posts.entries())
+          assert.equal(await links.nth(i).getAttribute("href"), post.url);
+      }
+      await click("#reset");
+      await p.fill("#query", "AVGO");
+      assert.equal(await p.locator(".newsroom").count(), 0);
+      const wrong = structuredClone(edition);
+      wrong.rows.find((r) => r.symbol === "AVGO").room = posted[0].room;
+      await p.route("**/daily.json", (r) => r.fulfill({ json: wrong }), { times: 1 });
+      await p.reload();
+      await p.waitForSelector("#notice button");
+      await click("#notice button");
+      await p.waitForSelector("#detail h2");
+    }
     const filed = companies.find((r) => r.filings.length && r.symbol.length >= 3);
     if (filed) {
       const other = companies.find((r) => !r.filings.length && r.issuer !== filed.issuer && r.symbol.length >= 4);
       await p.fill("#query", filed.symbol);
       assert.equal(await title(), filed.symbol);
-      const stories = p.locator("#detail .story");
+      const stories = p.locator("#detail > .story");
       assert.equal(await stories.count(), filed.filings.length);
       for (const [i, item] of filed.filings.entries()) {
         assert.equal(await stories.nth(i).locator("a").getAttribute("href"), item.url);

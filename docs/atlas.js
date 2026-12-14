@@ -100,7 +100,7 @@ function matches(r) {
         ? archived
           ? r.news.length
           : r.filings.length
-        : r.news.some((s) => s.tone === n)))
+        : n === "posts" ? !!r.room : r.news.some((s) => s.tone === n)))
   );
 }
 function select(r, focus = true) {
@@ -451,6 +451,22 @@ function detail() {
     );
   renderPeers(d, r);
   if (!archived) {
+    if (r.room) {
+      const publisher = publishers[r.issuer][1];
+      const section = el("section", null, "newsroom");
+      section.append(
+        el("h3", publisher + " posts"),
+        el("small", "Company source · Dates from feed (UTC) · Labels from URLs"),
+      );
+      for (const post of r.room.posts) {
+        const item = el("div", null, "story");
+        const slug = post.url.split("/").filter(Boolean).at(-1);
+        item.append(el("small", post.at.slice(0, 10)), link(slug.replace(/[-_]+/g, " "), post.url));
+        section.append(item);
+      }
+      section.append(link(publisher + " source feed", r.room.feed));
+      d.append(section);
+    }
     d.append(el("h3", "SEC activity"));
     if (!r.filings.length)
       d.append(

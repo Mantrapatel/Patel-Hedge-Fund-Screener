@@ -1,4 +1,6 @@
 import csv
+from unittest.mock import patch
+from newsroom import articles, collect
 import io
 import json
 import tempfile
@@ -11,6 +13,27 @@ from statistics import mean
 
 
 class DailyTests(unittest.TestCase):
+    def test_newsroom(self):
+        now = datetime(2026, 12, 13, tzinfo=NY)
+        def item(host, day):
+            return (f'<item><link>https://{host}/news/a-post/?tracking=1</link>'
+                    f'<pubDate>{day} Dec 2026 11:00:00 GMT</pubDate></item>')
+        raw = ('<rss><channel>' + item('example.org', 10)*2 +
+               item('elsewhere.example', 11) + item('example.org', 14) +
+               '</channel></rss>').encode()
+        posts = articles(raw, ['example.org/news/'], now)
+        self.assertEqual(posts, [dict(url='https://example.org/news/a-post/',
+                                     at='2026-12-10T11:00:00+00:00')])
+        self.assertEqual(articles(raw, ['example.org/news/'], now+timedelta(days=20)), [])
+        atom = b'<feed xmlns="http://www.w3.org/2005/Atom"><entry><updated>2026-12-10T00:00:00Z</updated><link rel="alternate" href="https://www.apple.com/newsroom/example/"/></entry></feed>'
+        rows = [dict(issuer='320193',symbol='AAPL'),dict(issuer='789019',symbol='MSFT'),
+                dict(issuer='789019',symbol='AAPL')]
+        with patch('newsroom.subprocess.check_output',side_effect=[atom, OSError()]):
+            collect(rows, now)
+        self.assertEqual(len(rows[0]['room']['posts']), 1)
+        self.assertNotIn('room',rows[1])
+        self.assertNotIn('room',rows[2])
+
     def test_release(self):
         snap = json.loads(TARGET.read_text())
         rows = snap['rows']
