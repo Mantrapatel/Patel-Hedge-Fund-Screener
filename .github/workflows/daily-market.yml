@@ -1,0 +1,37 @@
+name: Daily market data
+on:
+  schedule:
+    - cron: '27 3,12 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+concurrency:
+  group: daily-market
+  cancel-in-progress: false
+jobs:
+  refresh:
+    if: github.repository == 'Mantrapatel/Patel-Hedge-Fund-Screener' && github.ref == 'refs/heads/main' && !github.event.repository.private
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - name: Fetch versioned public data and check coverage
+        run: |
+          python3 -B refresh.py
+          python3 -B -m unittest test_screener test_refresh
+          node --test "*tests.mjs" > "$RUNNER_TEMP/checks.log" || { tail -80 "$RUNNER_TEMP/checks.log"; exit 1; }
+          tail -8 "$RUNNER_TEMP/checks.log"
+      - name: Publish validated changes only
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git add docs/daily.json
+          if git diff --cached --quiet; then
+            echo "No data changes"
+            exit 0
+          fi
+          git diff --cached --check
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Update validated daily market snapshot"
+          git push origin HEAD:main
+          gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds"
