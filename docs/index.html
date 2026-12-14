@@ -6,7 +6,7 @@
     <title>Patel Research Universe · Market Atlas</title>
     <meta
       name="description"
-      content="Explore 503 securities across price momentum, profitability and news. An interactive, historical equity research project by Mantra Patel."
+      content="Explore 503 securities across price momentum, profitability and news. An interactive equity research project by Mantra Patel."
     />
     <link rel="stylesheet" href="atlas.css" />
     <script defer src="lab.js"></script>
@@ -14,6 +14,7 @@
     <script defer src="study.js"></script>
     <script defer src="experiment.js"></script>
     <script defer src="experiment-ui.js"></script>
+    <script defer src="edition.js"></script>
     <script defer src="atlas.js"></script>
   </head>
   <body>
@@ -33,7 +34,7 @@
         ><button id="testNav">Strategy Lab</button
         ><button id="guide">Method</button>
       </nav>
-      <span class="stamp">HISTORICAL · 06 OCT 2026</span>
+      <span class="stamp">END OF DAY</span>
     </header>
     <main>
       <div id="notice" role="status">Reading the research snapshot…</div>
@@ -47,6 +48,7 @@
           </div>
           <div class="metrics" id="metrics"></div>
         </div>
+        <div id="edition"></div>
         <div class="tools">
           <label class="search"
             ><span aria-hidden="true">⌕</span
@@ -266,8 +268,8 @@
         </div>
         <footer>
           <span
-            >Mantra Patel &nbsp; / &nbsp; Historical research · No trading
-            signals · Prices through Oct 5, 2026</span
+            >Mantra Patel &nbsp; / &nbsp; End-of-day research · No trading
+            signals</span
           ><a href="https://github.com/Mantrapatel/Patel-Hedge-Fund-Screener"
             >Project source ↗</a
           >
@@ -286,7 +288,18 @@
       </p>
       <h3>Price and risk</h3>
       <p>
-        Historical daily closes from the
+        The daily edition uses
+        <a
+          href="https://www.kaggle.com/datasets/darkmatternet/s-and-p-500-stocks-25-years-of-data-updated-daily"
+          >darkmatternet daily prices (CC0)</a
+        >. Price adjustments are not specified. Treat large moves and historical
+        simulations with caution. Recent SEC activity links are adapted from
+        <a
+          href="https://www.kaggle.com/datasets/catalystedge/sec-catalyst-signals-daily"
+          >Catalyst Edge</a
+        >
+        under CC BY-SA 4.0, matched by ticker and filing issuer ID. The archive
+        uses the
         <a
           href="https://github.com/Mantrapatel/Patel-Hedge-Fund-Screener/blob/main/sp500.html"
           >October 6 scan</a
@@ -317,14 +330,15 @@
           >CC BY-SA 4.0</a
         >. Adapted financial data uses the same license. The December 12 extract
         is matched by ticker and SEC issuer ID, restricted to 10-K filing dates
-        through October 6. Later revisions may be present. This is unsuitable
-        for point-in-time backtesting. Net margin divides annual net income by
-        positive revenue. Compare similar industries and check fiscal year ends.
+        through the build date. Later revisions may be present. This is
+        unsuitable for point-in-time backtesting. Net margin divides annual net
+        income by positive revenue. Compare similar industries and check fiscal
+        year ends.
       </p>
       <h3>Language and coverage</h3>
       <p>
-        Only source records with a confirmed subject and no attribution warning
-        are included. A small
+        The October archive includes only source records with a confirmed
+        subject and no attribution warning are included. A small
         <a
           href="https://github.com/Mantrapatel/Patel-Hedge-Fund-Screener/blob/main/screener.py"
           >Python word list</a

@@ -785,3 +785,28 @@ input[type="range"] {
 #basisPanel p {
   margin-bottom: 0;
 }
+#edition {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  color: var(--fade);
+  font-size: 13px;
+  padding: 0 0 16px;
+}
+#edition summary {
+  cursor: pointer;
+  color: var(--mint);
+}
+#edition details {
+  max-width: 720px;
+}
+#edition details a {
+  display: block;
+  padding: 5px 0;
+}
+.stamp.stale {
+  color: #ffd48b;
+  border-color: #bd8253;
+}

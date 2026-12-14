@@ -55,10 +55,13 @@ def compare_source(payload, record):
 
 
 def verify(record, original=None):
-    require(type(record["version"]) is int and record["version"] in (1,2,3), "Unsupported export format")
+    require(type(record["version"]) is int and record["version"] in (1,2,3,4), "Unsupported export format")
     local = record["source"] == "local CSV"
-    if record["version"] >= 2:
+    if record["version"] in (2,3):
         require(local and re.fullmatch("[0-9a-f]{64}",record["csvSha256"]), "Invalid CSV fingerprint")
+    daily = record["version"] == 4
+    if daily:
+        require(not local, "Invalid daily price source")
     if record["version"] == 3:
         require(record.get("declaredPriceBasis") in ("split", "total", "unchanged"),
                 "Missing or unsupported price basis")
@@ -73,11 +76,17 @@ def verify(record, original=None):
     today = datetime.now(timezone.utc).date()
     for day, price in bars:
         parsed = date.fromisoformat(day)
-        require(previous < parsed < today, "Dates must increase and precede today")
+        require(previous < parsed and (parsed < today or (daily and parsed == today)), "Dates must increase and precede today")
         require(type(price) in (D, int) and 0 < price <= 10**10, "Invalid price")
         previous = parsed
     if record["source"] != "local CSV":
-        rows = archive_rows()
+        if daily:
+            snapshot = json.loads((Path(__file__).parent / "docs/daily.json").read_text(),parse_float=D)
+            require(snapshot["asOf"] == record["asOf"] == bars[-1][0],
+                    "Use the repository revision matching the exported price date")
+            rows = [r for r in snapshot["rows"] if r["issuer"] == record["issuer"]]
+        else:
+            rows = archive_rows()
         matches = [r for r in rows if r["symbol"] == symbol]
         require(len(matches) == 1 and matches[0].get("source") == record["source"]
                 and matches[0].get("bars") == bars, "Archive identity or history mismatch")
@@ -121,7 +130,7 @@ def verify(record, original=None):
     check(model, dict(net=net-100, gross=gross-100, hold=hold-100, trades=orders,
                       drawdown=draw, holdDrawdown=benchmark_draw, drag=gross-net,
                       exposure=D(100)*exposed/(len(model["log"])-1)), "Summary")
-    scope = "archive matched"
+    scope = "daily edition matched" if daily else "archive matched"
     if local:
         scope = "math only, ticker and source unverified"
         if original is not None:

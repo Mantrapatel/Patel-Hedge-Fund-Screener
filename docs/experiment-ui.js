@@ -95,8 +95,10 @@ const experiment = (() => {
       (uploaded
         ? "Local file · SHA-256 " +
           fingerprint.slice(0, 12) +
-          "… · Unverified · Other views still use the archive"
-        : "Archived prices") +
+          "… · Unverified · Other views use the selected edition"
+        : archived
+          ? "Archived prices"
+          : "Daily closes · Adjustment basis unspecified") +
       " · " +
       bars.length +
       " closes · " +
@@ -118,7 +120,13 @@ const experiment = (() => {
     };
     let model;
     try {
-      model = simulate(bars, settings, new Date().toISOString().slice(0, 10));
+      model = simulate(
+        bars,
+        settings,
+        new Date(Date.now() + (!uploaded && !archived ? 86400000 : 0))
+          .toISOString()
+          .slice(0, 10),
+      );
     } catch (e) {
       box.append(el("p", e.message));
       return;
@@ -257,9 +265,12 @@ const experiment = (() => {
     };
     const symbol = owner.symbol;
     const record = {
-      version: uploaded ? 3 : 1,
+      version: uploaded ? 3 : archived ? 1 : 4,
       ...(uploaded
         ? { csvSha256: fingerprint, declaredPriceBasis: basis.value }
+        : {}),
+      ...(!uploaded && !archived
+        ? { asOf: edition.asOf, issuer: owner.issuer }
         : {}),
       symbol,
       source: uploaded ? "local CSV" : owner.source,

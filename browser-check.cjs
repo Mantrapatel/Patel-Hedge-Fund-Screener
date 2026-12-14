@@ -20,6 +20,16 @@ const fs = require("fs");
             (new URL(r.request().url()).pathname.slice(1) || "index.html"),
         }),
       );
+    const edition = JSON.parse(fs.readFileSync("docs/daily.json"));
+    const companies = edition.rows;
+    const security = (t) => companies.find((x) => x.symbol === t);
+    const expectedPeers = (t) =>
+      companies.filter(
+        (r) =>
+          r.symbol !== t &&
+          r.sector === security(t).sector &&
+          r.bars?.length >= security(t).bars.length,
+      ).length;
     await p.goto(url);
     await p.waitForTimeout(400);
     await p.waitForSelector("#detail h2");
@@ -32,7 +42,10 @@ const fs = require("fs");
     const title = () => p.textContent("#detail h2");
     assert.equal(await title(), "AVGO");
     await click(".study .controls button:last-child");
-    assert.match(await p.innerText(".study"), /66 sector peers/);
+    assert.match(
+      await p.innerText(".study"),
+      new RegExp(expectedPeers("AVGO") + " sector peers"),
+    );
     await p.locator(".study input").fill("0");
     assert.match(await p.innerText(".study-readout"), /AVGO 0.00%/);
     await p.locator(".study input").press("ArrowRight");
@@ -41,14 +54,22 @@ const fs = require("fs");
     assert.equal(await p.inputValue(".study input"), "4");
     await click(".study summary");
     assert.ok(!(await p.innerText(".study details p")).includes("AVGO"));
+    assert.ok((await p.innerText("#edition")).includes(edition.asOf));
+    assert.ok((await p.innerText("#detail")).includes(edition.asOf));
     await click("#detail button");
     await click("#detail button:nth-of-type(2)");
     await p.fill("#query", "aapl");
     assert.equal(await title(), "AAPL");
     assert.match(await p.innerText(".study-readout"), /Close .*SMA5/);
-    assert.equal(await p.inputValue(".study select"), "30");
+    assert.equal(
+      await p.inputValue(".study select"),
+      String(security("AAPL").bars.length),
+    );
     await click(".study .controls button:last-child");
-    assert.match(await p.innerText(".study"), /51 sector peers/);
+    assert.match(
+      await p.innerText(".study"),
+      new RegExp(expectedPeers("AAPL") + " sector peers"),
+    );
     assert.ok(!(await p.innerText("#detail")).includes("Broadcom"));
     await click("#detail button:nth-of-type(2)");
     await click("#compareNav");
@@ -81,7 +102,7 @@ const fs = require("fs");
     ]);
     assert.equal(
       fs.readFileSync(await dl.path(), "utf8").split("\n").length,
-      504,
+      companies.length + 1,
     );
     await click("#saved");
     assert.equal(await title(), "AVGO");
@@ -113,6 +134,18 @@ const fs = require("fs");
     await p.fill("#query", "AAPL");
     await click("#testNav");
     assert.match(await p.innerText("#experimentTitle"), /AAPL/);
+    const [dailyDownload] = await Promise.all([
+      p.waitForEvent("download"),
+      click("#experimentResult button"),
+    ]);
+    assert.match(
+      require("node:child_process").execFileSync(
+        "python3",
+        ["verify_experiment.py", await dailyDownload.path()],
+        { encoding: "utf8" },
+      ),
+      /daily edition matched/,
+    );
     await p.selectOption("#policy", "reversal");
     await p.selectOption("#segment", "0.5");
     await p.fill("#cost", "-5");
@@ -228,7 +261,7 @@ const fs = require("fs");
     await p.fill("#query", "AVGO");
     await p.fill("#query", "AAPL");
     await click("#testNav");
-    assert.match(await p.innerText("#experimentSource"), /Archived prices/);
+    assert.match(await p.innerText("#experimentSource"), /Daily closes/);
     await click("#guide");
     await click("#method button");
     await p.setViewportSize({ width: 390, height: 844 });
@@ -242,7 +275,7 @@ const fs = require("fs");
       );
     }
     await p.route(
-      "**/screen.json",
+      "**/daily.json",
       (r) => r.fulfill({ status: 503, body: "unavailable" }),
       { times: 1 },
     );
@@ -254,6 +287,10 @@ const fs = require("fs");
       (await p.innerText(".brand")).trim(),
       "Patel Research Universe",
     );
+    await p.goto(url + "?archive=1");
+    await p.waitForSelector("#detail h2");
+    assert.match(await p.innerText("#edition"), /Oct 5/);
+    assert.match(await p.innerText("#detail"), /Headline tone/);
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

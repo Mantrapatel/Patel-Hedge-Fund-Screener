@@ -1,0 +1,189 @@
+"""Build a dated end-of-day edition. Never overwrite the frozen research archive."""
+import csv
+import hashlib
+import io
+import json
+import os
+import re
+import subprocess
+import tempfile
+import zipfile
+from collections import Counter, defaultdict
+from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from screener import ROOT, annual, number, quant
+
+PRICES = 'darkmatternet/s-and-p-500-stocks-25-years-of-data-updated-daily'
+FILINGS = 'catalystedge/sec-catalyst-signals-daily'
+INDEX = 'datasets/s-and-p-500-companies'
+FINANCE = INDEX + '-financials'
+API = 'https://www.kaggle.com/api/v1/datasets/'
+TARGET = ROOT/'docs/daily.json'
+NY = ZoneInfo('America/New_York')
+
+
+def require(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def fetch(url, path, limit=5_000_000):
+    subprocess.run(['curl', '--fail', '--silent', '--show-error', '--location',
+                    '--proto', '=https', '--retry', '2', '--max-time', '160',
+                    '--max-filesize', str(limit), '--output', str(path), url], check=True)
+    require(path.stat().st_size <= limit, 'Download too large')
+    return path
+
+
+def reference(repo, name, tmp):
+    rev = json.loads(fetch(f'https://api.github.com/repos/{repo}/commits?path=data/{name}&per_page=1',
+                           tmp/(name+'.json')).read_bytes())[0]
+    sha = rev['sha']
+    require(re.fullmatch('[0-9a-f]{40}', sha), 'Invalid upstream revision')
+    url = f'https://raw.githubusercontent.com/{repo}/{sha}/data/{name}'
+    rows = csv.DictReader(io.StringIO(fetch(url, tmp/name).read_text(encoding='utf-8-sig')))
+    return unique(rows, 'Symbol'), dict(url=url, updated=rev['commit']['author']['date'])
+
+
+def dataset(slug, license_name, tmp):
+    meta = json.loads(fetch(API+'view/'+slug, tmp/(slug.split('/')[0]+'.json')).read_bytes())
+    require(meta['licenseName'] == license_name, 'Source license changed')
+    version = int(meta['currentVersionNumber'])
+    path = fetch(API+'download/'+slug+'?datasetVersionNumber='+str(version),
+                 tmp/(slug.split('/')[0]+'.zip'), 180_000_000)
+    digest = hashlib.sha256()
+    with path.open('rb') as f:
+        for chunk in iter(lambda:f.read(1<<20),b''):
+            digest.update(chunk)
+    return path, dict(url=f'https://www.kaggle.com/datasets/{slug}/versions/{version}',
+                      updated=meta['lastUpdated'], sha256=digest.hexdigest(), license=license_name)
+
+
+def unique(rows, key):
+    result = {}
+    for row in rows:
+        symbol = row[key].replace('-', '.')
+        require(re.fullmatch(r'[A-Z]{1,6}(?:\.[AB])?',symbol) and symbol not in result,
+                'Invalid or duplicate share class')
+        result[symbol] = row
+    return result
+
+
+def prices(path, now):
+    first = (now.date()-timedelta(days=140)).isoformat().encode()
+    result = defaultdict(dict)
+    with zipfile.ZipFile(path) as z:
+        require(z.getinfo('sp500_stocks.csv').file_size < 600_000_000, 'Excessive price input')
+        with z.open('sp500_companies.csv') as f:
+            companies = unique(csv.DictReader(io.TextIOWrapper(f)), 'symbol')
+        with z.open('sp500_stocks.csv') as f:
+            require(next(f).strip()==b'date,open,high,low,close,volume,symbol','Price schema changed')
+            for line in f:
+                if line[:10] < first:
+                    continue
+                day,op,hi,lo,cl,volume,symbol = line.decode().strip().split(',')
+                d = date.fromisoformat(day)
+                require(d <= now.date() and d.weekday()<5, 'Unexpected market date')
+                if d == now.date() and now.hour < 17:
+                    continue
+                key = symbol.replace('-', '.')
+                if key not in companies:
+                    continue
+                close = number(cl)
+                low, high = number(lo), number(hi)
+                if not (low and high and close and 0 < low <= close <= high and (number(volume) or 0)>0):
+                    continue
+                require(day not in result[key], 'Repeated ticker/date')
+                result[key][day] = close
+    return companies, result
+
+
+def filing_links(path, universe, today):
+    result = defaultdict(list)
+    seen = set()
+    with zipfile.ZipFile(path) as z:
+        require(z.getinfo('sec_catalyst_latest.csv').file_size<10_000_000,'Filing size changed')
+        with z.open('sec_catalyst_latest.csv') as f:
+            for row in csv.DictReader(io.TextIOWrapper(f)):
+                ticker = row['ticker'].replace('-', '.')
+                link = row['link']
+                match = re.fullmatch(r'https://www.sec.gov/Archives/edgar/data/(\d+)/(\d{18})/(\d{10}-\d{2}-\d{6})-index.htm',link)
+                if ticker not in universe or not match or match[2]!=match[3].replace('-',''):
+                    continue
+                if int(match[1]) != int(universe[ticker]['CIK']) or link in seen:
+                    continue
+                day = datetime.fromisoformat(row['updated_utc'].replace('Z','+00:00')).astimezone(NY).date()
+                if 0 <= (today-day).days <= 7:
+                    seen.add(link)
+                    result[ticker].append(dict(at=day.isoformat(),url=link))
+    return result
+
+
+def build(companies, histories, universe, facts, events, sources, now):
+    counts=Counter(day for series in histories.values() for day in series)
+    require(480 <= len(universe) <= 530,'Universe size changed unexpectedly')
+    days=sorted(d for d,n in counts.items() if n>=len(universe)*.9)[-60:]
+    require(len(days)==60, 'Need 60 common closes')
+    latest=date.fromisoformat(days[-1])
+    require(0 <= (now.date()-latest).days <= 5, 'Stale price feed')
+    rows=[]
+    for symbol, issuer in sorted(universe.items()):
+        row=dict(symbol=symbol,name=issuer['Security'],sector=issuer['GICS Sector'],news=[],
+                 filings=events.get(symbol,[]),issuer=issuer['CIK'])
+        rows.append(row)
+        row.update(annual(facts.get(symbol),dict(symbol=symbol,cik=issuer['CIK']),now.date()))
+        if companies.get(symbol,{}).get('company')!=issuer['Security']:
+            row['missing']='Issuer name or ticker mismatch'
+            continue
+        history=histories.get(symbol,{})
+        available=[]
+        for d in reversed(days):
+            if d not in history:
+                break
+            available.append(dict(at=d,close=history[d]))
+        if len(available)<5:
+            row['missing']='Fewer than five consecutive closes ending on the market date'
+            continue
+        row.update(quant(available[::-1], latest+timedelta(days=1)))
+        row['source']=sources['prices']['url']
+        if any(abs(b[1]/a[1]-1)>.38 for a,b in zip(row['bars'],row['bars'][1:])):
+            row['warning']='Large price discontinuity. Review corporate actions before interpreting returns.'
+    require(sum('close' in r for r in rows)>=.97*len(rows), 'Insufficient matched closes')
+    require(sum('filed' in r for r in rows)>=.80*len(rows), 'Insufficient matched financials')
+    return dict(asOf=days[-1],sources=sources,rows=rows)
+
+
+def refresh():
+    now=datetime.now(NY)
+    with tempfile.TemporaryDirectory() as root:
+        tmp=Path(root)
+        sources={}
+        universe,sources['universe']=reference(INDEX,'constituents.csv',tmp)
+        facts,sources['finance']=reference(FINANCE,'constituents-financials.csv',tmp)
+        path,sources['prices']=dataset(PRICES,'CC0: Public Domain',tmp)
+        companies,histories=prices(path,now)
+        events={}
+        try:
+            f,info=dataset(FILINGS,'CC BY-SA 4.0',tmp)
+            events=filing_links(f,universe,now.date())
+            sources['filings']=info
+        except (OSError,KeyError,ValueError,subprocess.CalledProcessError,zipfile.BadZipFile) as exc:
+            print('Optional filing source unavailable',type(exc).__name__)
+        data=build(companies,histories,universe,facts,events,sources,now)
+    if TARGET.exists():
+        prior=json.loads(TARGET.read_text())
+        require(data['asOf']>=prior['asOf'],'Price date moved backwards')
+        if data['asOf']==prior['asOf'] and all(data['sources'][k]['url']==prior['sources'][k]['url']
+                for k in ('universe','prices','finance')) and not events and prior['sources'].get('filings'):
+            raise ValueError('No new market data and filing feed lost')
+    temp=TARGET.with_suffix('.tmp')
+    temp.write_text(json.dumps(data,allow_nan=False,separators=(',',':')))
+    os.replace(temp,TARGET)
+    print(data['asOf'],len(data['rows']),{k:sum(bool(r.get(k)) for r in data['rows'])
+          for k in ['bars','filed','filings','warning']})
+
+
+if __name__=='__main__':
+    refresh()

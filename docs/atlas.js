@@ -95,7 +95,12 @@ function matches(r) {
         gain: r.move > 0,
         low: num(r.vol) && r.vol < 2,
       }[t]) &&
-    (!n || (n === "has" ? r.news.length : r.news.some((s) => s.tone === n)))
+    (!n ||
+      (n === "has"
+        ? archived
+          ? r.news.length
+          : r.filings.length
+        : r.news.some((s) => s.tone === n)))
   );
 }
 function select(r, focus = true) {
@@ -131,7 +136,10 @@ function update() {
       measured.length ? Math.round((100 * above) / measured.length) + "%" : "—",
     ],
     ["NET MARGINS", rows.filter((r) => num(r.margin)).length],
-    ["WITH NEWS", rows.filter((r) => r.news.length).length],
+    [
+      archived ? "WITH NEWS" : "SEC ACTIVITY",
+      rows.filter((r) => (archived ? r.news.length : r.filings.length)).length,
+    ],
   ]) {
     const d = el("div", label);
     d.append(el("b", value));
@@ -385,6 +393,8 @@ function detail() {
         r.move >= 0 ? "mint" : "violet",
       ),
     );
+    d.append(el("small", "Close · " + r.bars.at(-1)[0]));
+    if (r.warning) d.append(el("p", r.warning));
     d.append(
       price,
       chart(r),
@@ -440,8 +450,43 @@ function detail() {
       el("p", "No matching annual filing in this extract by the cutoff."),
     );
   renderPeers(d, r);
-  d.append(el("h3", "Headline tone"));
-  if (!r.news.length)
+  if (!archived) {
+    d.append(el("h3", "SEC activity"));
+    if (!r.filings.length)
+      d.append(
+        el(
+          "p",
+          edition.sources.filings
+            ? "No issuer-matched link in the recent feed. Coverage is partial."
+            : "Recent filing feed unavailable.",
+        ),
+      );
+    for (const filing of r.filings) {
+      const story = el("div", null, "story");
+      story.append(
+        el("small", "Feed updated " + filing.at + " · CIK " + r.issuer),
+        link(
+          "Open filing " +
+            filing.url.split("/").at(-1).replace("-index.htm", ""),
+          filing.url,
+        ),
+      );
+      d.append(story);
+    }
+    d.append(
+      link(
+        "All issuer filings",
+        "https://www.sec.gov/edgar/browse/?CIK=" + r.issuer + "&owner=exclude",
+      ),
+    );
+    d.append(
+      el(
+        "small",
+        "Links only · Filing contents and sentiment have not been evaluated.",
+      ),
+    );
+  } else d.append(el("h3", "Headline tone"));
+  if (archived && !r.news.length)
     d.append(
       el("p", "No confirmed company story in this snapshot. Tone unavailable."),
     );
@@ -547,25 +592,30 @@ function compare() {
   }
 }
 function download() {
-  const keys = Object.keys(fields);
+  const keys = [...Object.keys(fields), "priceDate", "source"];
   const escaped = (v) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
   const csv = [
     keys
       .map(
         (k) =>
-          fields[k] +
+          (fields[k] || k) +
           (["move", "gap", "margin", "vol", "draw"].includes(k) ? " (%)" : ""),
       )
       .map(escaped)
       .join(","),
-    ...rows.map((r) => keys.map((k) => escaped(r[k])).join(",")),
+    ...rows.map((r) =>
+      keys
+        .map((k) => escaped(k === "priceDate" ? r.bars?.at(-1)[0] : r[k]))
+        .join(","),
+    ),
   ].join("\r\n");
   const url = URL.createObjectURL(
     new Blob([csv], { type: "text/csv;charset=utf-8" }),
   );
   const a = el("a");
   a.href = url;
-  a.download = "patel-research-universe-atlas-2026-10-06.csv";
+  a.download =
+    "patel-research-universe-atlas-" + edition.asOf.slice(0, 10) + ".csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
@@ -606,24 +656,14 @@ async function start() {
   const note = $("notice");
   note.textContent = "Reading the research snapshot…";
   try {
-    const res = await fetch("./screen.json", {
+    const res = await fetch(archived ? "./screen.json" : "./daily.json", {
+      cache: "no-store",
       signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) throw Error();
     const snapshot = await res.json();
-    if (
-      snapshot.asOf !== "2026-10-06T16:30:00.356Z" ||
-      snapshot.rows.length !== 503 ||
-      new Set(snapshot.rows.map((r) => r.symbol)).size !== 503 ||
-      snapshot.rows.some(
-        (r) =>
-          !r.name ||
-          !r.sector ||
-          !Array.isArray(r.news) ||
-          !/^[A-Z.-]+$/.test(r.symbol),
-      )
-    )
-      throw Error();
+    verifyEdition(snapshot);
+    showEdition(snapshot);
     data = snapshot.rows;
     try {
       for (const symbol of JSON.parse(
@@ -644,6 +684,11 @@ async function start() {
     note.textContent =
       "The snapshot could not be verified. Results are unavailable. ";
     note.append(button("Retry", start));
+    if (!archived) {
+      const old = el("a", " Open October archive");
+      old.href = "?archive=1";
+      note.append(old);
+    }
   }
 }
 start();

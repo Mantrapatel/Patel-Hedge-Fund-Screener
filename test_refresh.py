@@ -1,0 +1,67 @@
+import csv
+import io
+import json
+import tempfile
+import unittest
+import zipfile
+from datetime import datetime, timedelta
+from pathlib import Path
+from refresh import TARGET, NY, build, unique, filing_links, prices, PRICES
+from statistics import mean
+
+
+class DailyTests(unittest.TestCase):
+    def test_release(self):
+        snap = json.loads(TARGET.read_text())
+        rows = snap['rows']
+        self.assertEqual(len(rows), len({r['symbol'] for r in rows}))
+        self.assertGreaterEqual(sum('close' in r for r in rows), .97*len(rows))
+        self.assertGreaterEqual(sum('filed' in r for r in rows), .8*len(rows))
+        self.assertIn(PRICES, snap['sources']['prices']['url'])
+        for r in rows:
+            self.assertFalse(r['news'])
+            for f in r['filings']:
+                self.assertIn('/data/'+str(int(r['issuer']))+'/',f['url'])
+            if 'filed' in r:
+                self.assertEqual(int(r['cik']), int(r['issuer']))
+            if 'bars' not in r:
+                self.assertNotIn('close',r)
+                continue
+            self.assertEqual(r['bars'][-1], [snap['asOf'],r['close']])
+            self.assertEqual(r['source'],snap['sources']['prices']['url'])
+            self.assertAlmostEqual(r['sma'],mean(x[1] for x in r['bars'][-5:]))
+            self.assertAlmostEqual(r['move'],100*(r['close']/r['bars'][-5][1]-1))
+
+    def test_share_classes(self):
+        with self.assertRaises(ValueError):
+            unique([{'id':'BRK-B'},{'id':'BRK.B'}], 'id')
+        self.assertEqual(len(unique([{'id':'GOOG'},{'id':'GOOGL'}],'id')),2)
+
+    def test_prices(self):
+        now=datetime(2026,12,11,15,tzinfo=NY)
+        with tempfile.TemporaryDirectory() as tmp:
+            def parse(days):
+                path=Path(tmp)/'data.zip'
+                with zipfile.ZipFile(path,'w') as z:
+                    z.writestr('sp500_companies.csv','symbol,company\nTEST,Example')
+                    z.writestr('sp500_stocks.csv','date,open,high,low,close,volume,symbol\n'+
+                               '\n'.join('2026-12-'+day+',10,11,8,9,100,TEST' for day in days))
+                return prices(path,now)[1]
+            self.assertEqual(list(parse(['10','11'])['TEST']),['2026-12-10'])
+            for days in [['10','10'],['14'],['06']]:
+                with self.assertRaises(ValueError):
+                    parse(days)
+
+    def test_wrong_filing(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'data.zip'
+            with zipfile.ZipFile(path,'w') as z:
+                z.writestr('sec_catalyst_latest.csv','ticker,updated_utc,link\nTEST,2026-12-11T13:00:00Z,https://www.sec.gov/Archives/edgar/data/123/000000012326000001/0000000123-26-000001-index.htm')
+            day=datetime(2026,12,12).date()
+            self.assertFalse(filing_links(path,{'TEST':{'CIK':'124'}},day))
+            self.assertTrue(filing_links(path,{'TEST':{'CIK':'123'}},day))
+            self.assertFalse(filing_links(path,{'TEST':{'CIK':'123'}},day+timedelta(days=8)))
+
+    def test_incomplete_feed(self):
+        with self.assertRaisesRegex(ValueError,'common closes'):
+            build({}, {}, dict.fromkeys(range(503)), {}, {}, {}, datetime.now(NY))

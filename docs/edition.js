@@ -1,0 +1,133 @@
+const archived = new URLSearchParams(location.search).get("archive") === "1";
+let edition = null;
+function verifyEdition(snapshot) {
+  const list = snapshot.rows;
+  if (
+    !Array.isArray(list) ||
+    new Set(list.map((r) => r.symbol)).size !== list.length ||
+    list.some(
+      (r) =>
+        !r.name ||
+        !r.sector ||
+        !Array.isArray(r.news) ||
+        !/^[A-Z.]+$/.test(r.symbol),
+    )
+  )
+    throw Error("Invalid identities");
+  if (archived) {
+    if (snapshot.asOf !== "2026-10-06T16:30:00.356Z" || list.length !== 503)
+      throw Error("Archive mismatch");
+    return;
+  }
+  const day = snapshot.asOf;
+  const end = Date.parse(day + "T00:00:00Z");
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+    !Number.isFinite(end) ||
+    end > Date.now() ||
+    list.length < 480 ||
+    list.length > 530
+  )
+    throw Error("Date or membership missing");
+  if (
+    !snapshot.sources.prices.url.startsWith(
+      "https://www.kaggle.com/datasets/darkmatternet/",
+    )
+  )
+    throw Error("Missing price provenance");
+  let count = 0;
+  for (const r of list) {
+    if (!Array.isArray(r.filings) || !/^\d+$/.test(r.issuer) || r.news.length)
+      throw Error("Unverified daily source");
+    if (!r.bars) {
+      if (r.close != null || r.move != null || r.gap != null)
+        throw Error("Orphan metrics");
+      continue;
+    }
+    if (
+      r.source !== snapshot.sources.prices.url ||
+      r.bars.length < 5 ||
+      r.bars.at(-1)[0] !== day ||
+      r.bars.at(-1)[1] !== r.close ||
+      r.bars.some(
+        ([d, p], i) =>
+          !Number.isFinite(p) || p <= 0 || (i && d <= r.bars[i - 1][0]),
+      )
+    )
+      throw Error("Misaligned prices");
+    const trailing = r.bars.slice(-5).map((b) => b[1]);
+    if (
+      !Number.isFinite(r.sma) ||
+      Math.abs(trailing.reduce((a, b) => a + b, 0) / 5 - r.sma) > 1e-7
+    )
+      throw Error("Invalid SMA");
+    count++;
+  }
+  if (count < 0.97 * list.length) throw Error("Insufficient coverage");
+}
+function showEdition(snapshot) {
+  edition = snapshot;
+  const stamp = document.querySelector(".stamp"),
+    box = $("edition");
+  box.replaceChildren();
+  const choice = el(
+    "a",
+    archived ? "Latest market data →" : "October archive →",
+  );
+  choice.href = archived ? "./" : "?archive=1";
+  if (archived) {
+    stamp.textContent = "ARCHIVE · 06 OCT 2026";
+    box.append(
+      el(
+        "span",
+        "Historical screen · Closes through Oct 5, 2026 · Archived headlines",
+      ),
+      choice,
+    );
+    return;
+  }
+  const { asOf, sources, rows } = snapshot;
+  const lag = (Date.now() - Date.parse(asOf + "T20:00:00Z")) / 86400000;
+  stamp.textContent = (lag > 4 ? "STALE · " : "EOD · ") + asOf;
+  if (lag > 4) stamp.classList.add("stale");
+  const info = el("details");
+  info.append(
+    el(
+      "summary",
+      (lag > 4 ? "Delayed snapshot · " : "") +
+        "Daily close · " +
+        asOf +
+        " · " +
+        rows.filter((r) => r.bars).length +
+        "/" +
+        rows.length +
+        " priced · Sources",
+    ),
+  );
+  const links = {
+    prices: "Prices · darkmatternet",
+    finance: "Annual filings · DataHub",
+    universe: "Constituents · DataHub",
+    filings: "Filing activity · Catalyst Edge",
+  };
+  for (const [key, label] of Object.entries(links)) {
+    const s = sources[key];
+    if (s)
+      info.append(
+        link(label + " · published " + s.updated.slice(0, 10), s.url),
+      );
+  }
+  info.append(
+    el(
+      "p",
+      "End-of-day prices, not intraday quotes. Updates depend on publisher availability. Historical price adjustments may vary. The filing feed is partial and separate from the October headline archive.",
+    ),
+  );
+  box.append(info, choice);
+  $("news").replaceChildren(
+    new Option("All filing activity", ""),
+    new Option("Recent SEC activity", "has"),
+  );
+  $("news").setAttribute("aria-label", "Recent SEC activity");
+  $("restore").textContent = "Return to daily prices";
+}

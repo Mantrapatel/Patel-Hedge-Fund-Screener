@@ -6,13 +6,13 @@ A research terminal for scanning a public-company universe, tracing company and 
 
 ## Market Atlas · Public edition
 
-Explore the October 6, 2026 snapshot in [Market Atlas](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/). Start with Broadcom, replay the last ten sessions on the map, then pin two securities under Compare. Vary the weights to inspect the historical basket path, drawdown and return contributions.
+Explore the latest published daily closes in [Market Atlas](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/). Start with Broadcom, replay the last ten sessions on the map, then pin two securities under Compare. Vary the weights to inspect the historical basket path, drawdown and return contributions.
 
 Compare includes a daily return correlation matrix and volatility contributions for two to four positively weighted holdings with at least eight aligned returns. The calculation tracks the drift of each holding as prices change. Small samples are descriptive and should not be extrapolated. Flat series have undefined correlations.
 
 For the optional desktop and mobile smoke test, make Playwright available to Node and install Chrome. Run `node browser-check.cjs` from the project root. Provide the GitHub Pages URL as an argument to test a deployed copy.
 
-The Python batch pipeline joins archived prices and confirmed company stories from sp500.html with annual SEC figures using ticker and issuer ID. The static browser app filters, compares and exports locally. It makes no live quote requests. The Method panel explains the formulas, missing observations and risk of hindsight. Headline keywords measure wording only.
+The daily edition uses up to 60 end-of-day closes per security. The date in the header identifies the actual last close. The [October 2026 archive](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/?archive=1) retains its own original prices and headlines. The daily edition keeps recent filing activity separate from news sentiment. Neither mode provides intraday prices. The Method panel explains the formulas, missing observations and risk of hindsight. Headline keywords measure wording only.
 
 Run from the repository root with Python 3.9+ and Node 24.
 
@@ -24,6 +24,14 @@ python3 -m http.server 8000 --directory docs
 ```
 
 The financial CSV and adapted financial data in docs/screen.json are credited to [DataHub / datasets](https://github.com/datasets/s-and-p-500-companies-financials/tree/58cbd56a6e7069019a946fe369b62bfc709eba01) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The extract was filtered to matching securities and filings, with margins calculated from reported figures. See the individual company source links and [constituent list](https://github.com/datasets/s-and-p-500-companies). The archive has uneven coverage. It cannot establish investment performance.
+
+## Refresh the public edition
+
+Run `python3 -B refresh.py` from the repository root with Python 3.9+ and curl. Then run `python3 -B -m unittest test_screener test_refresh` and the browser checks. The pipeline resolves version-specific sources, validates ticker and company names, rejects duplicates and date regressions, and writes only docs/daily.json. It rejects price files more than five days behind or covering less than 97% of the matched universe. A missing session truncates the affected history. The method uses observed common dates and has no independent exchange calendar. The public page displays a stale warning after four days. For daily experiment verification use the Git revision containing the same daily.json.
+
+- Prices come from [darkmatternet](https://www.kaggle.com/datasets/darkmatternet/s-and-p-500-stocks-25-years-of-data-updated-daily), labeled CC0 on Kaggle. The dataset does not specify how every historical corporate action is treated. The system uses Close without further adjustment.
+- [Constituents](https://github.com/datasets/s-and-p-500-companies) and [annual financials](https://github.com/datasets/s-and-p-500-companies-financials) come from DataHub / datasets. The Sources panel links the precise revisions. Financial facts require matching ticker and CIK. The two share-class separators are normalized.
+- Matched SEC activity links are adapted from [Catalyst Edge](https://www.kaggle.com/datasets/catalystedge/sec-catalyst-signals-daily) under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The subset retains that license. Only unique SEC filing links with matching issuer IDs and recent feed dates are retained. Coverage is partial. The source feed can be unavailable.
 
 ## Extended Node application
 
