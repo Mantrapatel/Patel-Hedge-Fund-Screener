@@ -1,7 +1,9 @@
 name: Daily market data
 on:
   schedule:
-    - cron: '27 3,12 * * *'
+    - cron: '27 3 * * *'
+    - cron: '27 12 * * *'
+    - cron: '43 22 * * 1-5'
   workflow_dispatch:
 permissions:
   contents: write
@@ -26,6 +28,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          before=$(git show HEAD:docs/daily.json | jq -er .asOf)
+          after=$(jq -er .asOf docs/daily.json)
+          printf 'Validated market close (%s) · %s → %s\n' "$GITHUB_EVENT_NAME" "$before" "$after" >> "$GITHUB_STEP_SUMMARY"
           git add docs/daily.json
           if git diff --cached --quiet; then
             echo "No data changes"
