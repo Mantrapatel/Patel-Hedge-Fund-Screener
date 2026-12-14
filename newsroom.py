@@ -20,6 +20,18 @@ FEEDS = {
                 ['about.fb.com/news/']),
     '1652044': (['GOOG', 'GOOGL'], 'https://blog.google/rss/',
                 ['blog.google/']),
+    '858877': (['CSCO'], 'https://blogs.cisco.com/feed',
+                ['blogs.cisco.com/']),
+    '51143': (['IBM'], 'https://newsroom.ibm.com/announcements?pagetemplate=rss',
+                ['newsroom.ibm.com/']),
+    '1108524': (['CRM'], 'https://www.salesforce.com/news/feed/?bc=HL',
+                ['www.salesforce.com/news/']),
+    '1744489': (['DIS'], 'https://thewaltdisneycompany.com/feed/',
+                ['thewaltdisneycompany.com/news/']),
+    '12927': (['BA'], 'https://boeing.mediaroom.com/news-releases-statements?pagetemplate=rss',
+                ['boeing.mediaroom.com/']),
+    '936468': (['LMT'], 'https://news.lockheedmartin.com/news-releases?pagetemplate=rss',
+                ['news.lockheedmartin.com/']),
 }
 
 
@@ -51,10 +63,15 @@ def articles(raw, locations, now):
                 continue
             if not re.fullmatch(r'/[a-zA-Z0-9_/-]{1,350}', parts.path):
                 continue
+            canon = 'https://' + parts.netloc + parts.path
+            # Some Boeing releases use an item ID instead of a dated slug.
+            if canon == 'https://boeing.mediaroom.com/news-releases-statements':
+                if not re.fullmatch(r'item=[0-9]{1,12}', parts.query):
+                    continue
+                canon += '?' + parts.query
             valid = True
             if stamp < now - timedelta(days=14):
                 continue
-            canon = 'https://' + parts.netloc + parts.path
             at = stamp.astimezone(timezone.utc).isoformat()
             found[canon] = max(found.get(canon, ''), at)
         except (TypeError, ValueError, OverflowError):
@@ -74,8 +91,10 @@ def collect(rows, now):
         if not targets:
             continue
         try:
+            # Disney’s feed measured 3.56 MB. Store only links and dates.
+            limit = '5000000' if cik == '1744489' else '3000000'
             raw = subprocess.check_output(['curl', '-fsS', '--proto', '=https', '--max-time', '10',
-                                           '--max-filesize', '3000000', feed])
+                                           '--max-filesize', limit, feed])
             posts = articles(raw, locations, now)
             state = 'available' if posts else 'empty'
         except (subprocess.CalledProcessError, ET.ParseError, ValueError, OSError):

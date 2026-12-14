@@ -34,6 +34,16 @@ class DailyTests(unittest.TestCase):
         self.assertNotIn('room',rows[1])
         self.assertNotIn('room',rows[2])
 
+    def test_release_identity(self):
+        path = 'boeing.mediaroom.com/news-releases-statements'
+        items = ''.join(f'<item><link>https://{path}{query}</link>'
+                        '<pubDate>10 Dec 2026 11:00:00 GMT</pubDate></item>'
+                        for query in ['?item=123', '?item=124', '?item=invalid', ''])
+        raw = ('<rss><channel>' + items + '</channel></rss>').encode()
+        posts = articles(raw, ['boeing.mediaroom.com/'], datetime(2026,12,13,tzinfo=NY))
+        self.assertEqual([p['url'] for p in posts],
+                         ['https://' + path + '?item=' + key for key in ('123','124')])
+
     def test_feed_status(self):
         now = datetime(2026, 12, 13, tzinfo=NY)
         row = dict(issuer='320193', symbol='AAPL', room={'posts': ['old']})

@@ -7,6 +7,12 @@ const publishers = {
   1018724: ["AMZN", "Amazon", "www.aboutamazon.com/rss/feed.rss", "www.aboutamazon.com"],
   1326801: ["META", "Meta", "about.fb.com/news/feed/", "about.fb.com"],
   1652044: ["GOOG GOOGL", "Google", "blog.google/rss/", "blog.google"],
+  858877: ["CSCO", "Cisco", "blogs.cisco.com/feed", "blogs.cisco.com"],
+  51143: ["IBM", "IBM", "newsroom.ibm.com/announcements?pagetemplate=rss", "newsroom.ibm.com"],
+  1108524: ["CRM", "Salesforce", "www.salesforce.com/news/feed/?bc=HL", "www.salesforce.com"],
+  1744489: ["DIS", "Disney", "thewaltdisneycompany.com/feed/", "thewaltdisneycompany.com"],
+  12927: ["BA", "Boeing", "boeing.mediaroom.com/news-releases-statements?pagetemplate=rss", "boeing.mediaroom.com"],
+  936468: ["LMT", "Lockheed Martin", "news.lockheedmartin.com/news-releases?pagetemplate=rss", "news.lockheedmartin.com"],
 };
 
 function verifyRoom(r) {
@@ -28,7 +34,9 @@ function verifyRoom(r) {
     throw Error("Unknown publisher");
   for (const post of r.room.posts) {
     const url = new URL(post.url);
-    if (!hosts.includes(url.host) || post.url !== "https://" + url.host + url.pathname ||
+    const item = url.host === "boeing.mediaroom.com" && url.pathname === "/news-releases-statements";
+    if (!hosts.includes(url.host) || (item && !/^[?]item=[0-9]{1,12}$/.test(url.search)) ||
+        post.url !== "https://" + url.host + url.pathname + (item ? url.search : "") ||
         !Number.isFinite(Date.parse(post.at)) || Date.parse(post.at) > Date.now())
       throw Error("Invalid company post");
   }

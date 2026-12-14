@@ -462,7 +462,10 @@ function detail() {
       if (checked) section.append(el("p", checked + " · Up to 3 posts from the preceding 14 days"));
       for (const post of r.room.posts) {
         const item = el("div", null, "story");
-        const slug = post.url.split("/").filter(Boolean).at(-1);
+        const url = new URL(post.url);
+        const slug = url.searchParams.has("item")
+          ? "News release " + url.searchParams.get("item")
+          : url.pathname.split("/").filter(Boolean).at(-1);
         item.append(el("small", post.at.slice(0, 10)), link(slug.replace(/[-_]+/g, " "), post.url));
         section.append(item);
       }
