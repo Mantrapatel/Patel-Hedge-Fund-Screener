@@ -12,6 +12,12 @@ Inside the drawdown ranks declines by depth. Choose a trough to see the peak, fi
 
 Compare includes a daily return correlation matrix and volatility contributions for two to four positively weighted holdings with at least eight aligned returns. The calculation tracks the drift of each holding as prices change. Small samples are descriptive and should not be extrapolated. Flat series have undefined correlations.
 
+### Peer benchmark
+
+Compare a basket against all eligible daily listings or one sector. This custom series starts at 100, assigns equal capital to each eligible issuer and holds those positions without rebalancing. The comparison excludes positive-weight holdings and their other share classes. A peer needs a source, issuer ID and every closing date in the basket window. The first eligible ticker alphabetically represents each issuer. At least five peers must qualify. Current membership introduces survivorship bias. This is a historical price comparison, with no official index or total-return claim.
+
+The return gap is the basket return minus the peer return in percentage points. Beta uses daily return covariance divided by peer variance. Correlation measures linear co-movement. Daily tracking error uses sample standard deviation of daily return differences. Risk statistics require eight returns and undefined values are withheld. Compare includes a separate CSV with both paths, input weights, membership and price source. The basket report and Python replay remain independent of this exploratory comparison. Archive issuer coverage is incomplete, so this feature is daily only.
+
 ### Reproduce a portfolio study
 
 Under **Compare**, add one to four securities and adjust their relative weights. Use **Print / PDF** for the attributed research sheet, **Save basket** for the machine-readable record and **Save source snapshot** for a separate reference copy. Only positively weighted positions are exported. Open an unchanged basket against matching data to restore its weights. The browser recalculates the model before replacing any selections.

@@ -59,32 +59,37 @@ function renderBasket() {
           " daily returns",
       ),
     );
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    svg.setAttribute("viewBox", "0 0 520 145");
-    svg.setAttribute("role", "img");
-    svg.setAttribute(
-      "aria-label",
-      "Weighted basket path from a starting value of 100",
-    );
-    const lo = Math.min(...path),
-      hi = Math.max(...path);
-    const y = (v) => (hi === lo ? 70 : 120 - (105 * (v - lo)) / (hi - lo));
-    const coords = path
-      .map((v, i) => [10 + (437 * i) / (path.length - 1), y(v)].join(","))
-      .join(" ");
-    svg.innerHTML =
-      '<line x1="10" x2="450" y1="' +
-      y(100) +
-      '" y2="' +
-      y(100) +
-      '" stroke="#7083a8" stroke-dasharray="3 5"/><polyline points="' +
-      coords +
-      '" stroke="#96ffe1" fill="none" stroke-width="2"/><text x="457" y="' +
-      (y(path.at(-1)) + 4) +
-      '" fill="#96ffe1" font-size="13">' +
-      path.at(-1).toFixed(2) +
-      "</text>";
-    result.append(svg);
+    if (!archived) {
+      renderBenchmark(result, model, data);
+    } else {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 520 145");
+      svg.setAttribute("role", "img");
+      svg.setAttribute(
+        "aria-label",
+        "Weighted basket path from a starting value of 100",
+      );
+      const lo = Math.min(...path),
+        hi = Math.max(...path);
+      const y = (v) => (hi === lo ? 70 : 120 - (105 * (v - lo)) / (hi - lo));
+      const coords = path
+        .map((v, i) => [10 + (437 * i) / (path.length - 1), y(v)].join(","))
+        .join(" ");
+      svg.innerHTML =
+        '<line x1="10" x2="450" y1="' +
+        y(100) +
+        '" y2="' +
+        y(100) +
+        '" stroke="#7083a8" stroke-dasharray="3 5"/><polyline points="' +
+        coords +
+        '" stroke="#96ffe1" fill="none" stroke-width="2"/><text x="457" y="' +
+        (y(path.at(-1)) + 4) +
+        '" fill="#96ffe1" font-size="13">' +
+        path.at(-1).toFixed(2) +
+        "</text>";
+      result.append(svg);
+    }
+    result.append(el("h3", "Basket statistics"));
     const grid = el("div", null, "stats");
     for (const [label, value] of [
       ["Price return", change],

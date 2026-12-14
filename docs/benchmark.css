@@ -1,0 +1,24 @@
+.benchmark { border-block: 1px solid var(--line); margin: 12px 0 20px; padding: 16px 0; }
+.bench-head, .bench-values { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; justify-content:space-between; }
+.bench-head h3 { margin:0 }
+.bench-head select { max-width:100%; min-width:0 }
+.bench-values { font: 12px var(--mono); margin:16px 0 5px }
+.bench-values span:first-child { margin-right:auto }
+.bench-peer { color:var(--gold) }
+.benchmark svg { display:block; width:100%; touch-action:pan-y; cursor:crosshair; font:12px var(--mono) }
+.benchmark details { font-size:13px; margin:10px 0; overflow-wrap:anywhere }
+.benchmark summary { color:var(--ink); font-weight:550 }
+.benchmark a { color:var(--mint); display:inline-block; font-size:13px; padding:6px 12px 6px 0 }
+.benchmark .stats { grid-template-columns:repeat(3,1fr) }
+.benchmark .stats div { border:0; padding:10px 6px }
+.benchmark .stats div:nth-child(n+4) { border-top:1px solid var(--line) }
+.benchmark .stats div:not(:nth-child(3n+1)) { border-left:1px solid var(--line) }
+.benchmark .stats small { display:block }
+@media(max-width:620px){
+  .bench-values { font-size:11px; gap:6px }
+  .benchmark .stats b { font-size:14px }
+  .benchmark .stats small { font-size:10px }
+  .benchmark svg { font-size:12px }
+}
+
+.bench-endpoints { display:flex; justify-content:space-between; color:var(--fade); font:11px var(--mono); }
