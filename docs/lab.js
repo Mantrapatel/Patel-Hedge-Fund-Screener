@@ -160,14 +160,12 @@ function peerSummary(rows, r, key) {
   if (values.length < 5 || !Number.isFinite(r[key])) return null;
   const n = values.length,
     mid = Math.floor(n / 2);
+  const lower = values.filter(v => v < r[key]).length;
+  const tied = values.filter(v => v === r[key]).length;
   return {
-    n,
+    n, lower, tied, higher: n - lower - tied,
     median: n % 2 ? values[mid] : (values[mid - 1] + values[mid]) / 2,
-    rank:
-      (100 *
-        (values.filter((v) => v < r[key]).length +
-          values.filter((v) => v === r[key]).length / 2)) /
-      n,
+    rank: 100 * (lower + tied / 2) / n,
   };
 }
 function datedPosition(r, date) {

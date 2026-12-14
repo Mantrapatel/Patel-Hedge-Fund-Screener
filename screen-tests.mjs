@@ -34,3 +34,36 @@ test("Do not apply obsolete saved options or unrecognized rule operators", () =>
   assert.equal(validScreen({...s,rules:[rule("move","eval","1")]},options),false);
   assert.equal(validScreen({...s,rules:Array(9).fill(s.rules[0])},options),false);
 });
+
+vm.runInNewContext(fs.readFileSync("docs/lab.js","utf8"),context);
+const {indexSectorRanks,screenValue} = context;
+test("Rank is independent of prior filters and ignores missing or out-of-sector listings", () => {
+  const rows = [1,2,3,3,3,7,8,null].map((margin,i)=>Object.freeze({margin,sector:"A",symbol:"S"+i}));
+  rows.push({margin:100,sector:"B",symbol:"X"});
+  indexSectorRanks(rows);
+  const target = rows[2];
+  assert.equal(screenValue(target,"marginRank"),50);
+  assert.equal(screenValue(rows[0],"marginRank"),0);
+  assert.equal(screenValue(rows[6],"marginRank"),100);
+  assert.equal(screenValue(rows[7],"marginRank"),undefined);
+  assert.equal(screenValue(rows[8],"marginRank"),undefined);
+  assert.equal(applyRules([target],[rule("marginRank","min","50")]).matches.length,1);
+  assert.equal(applyRules([target],[rule("marginRank","above","50")]).matches.length,0);
+  assert.equal(validRule(rule("marginRank","min","100.1")),false);
+  assert.equal(validRule(rule("volRank","max","-1")),false);
+});
+test("Every daily rank matches independent pair counts in the full sector", () => {
+  const rows = JSON.parse(fs.readFileSync("docs/daily.json","utf8")).rows;
+  indexSectorRanks(rows);
+  for (const row of rows) {
+    for (const metric of ["margin","move","gap","draw","cash","vol"]) {
+      const peers = rows.filter(p => p !== row && row.sector === p.sector && Number.isFinite(p[metric]));
+      const rank = screenValue(row, metric + "Rank");
+      if (!Number.isFinite(row[metric]) || peers.length < 5) assert.equal(rank,undefined);
+      else {
+        const sum = peers.reduce((count,p)=>count + Math.sign(row[metric]-p[metric]),0);
+        assert.ok(Math.abs(rank - (50 + sum * 50 / peers.length)) < 1e-10);
+      }
+    }
+  }
+});

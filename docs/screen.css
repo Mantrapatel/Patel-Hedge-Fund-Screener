@@ -28,7 +28,7 @@
 }
 #ruleRows:not(:empty) { margin-bottom: 7px }
 .ruleValue { position: relative; min-width: 0 }
-.ruleValue input { padding-right: 40px }
+.ruleValue input { padding-right: 58px }
 .ruleValue input[aria-invalid=true] { border-color: var(--violet) }
 .ruleUnit { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); pointer-events: none }
 .ruleCount {
@@ -51,4 +51,13 @@
   .screenLibrary { grid-template-columns: minmax(0,1fr) auto }
   #screenList { grid-column: 1/-1 }
   .ruleActions span { margin-left: 0 }
+}
+
+.rankSwitch { display: inline-flex; align-items: center; gap: 8px; margin: 0 18px 10px; cursor: pointer }
+.rankSwitch input { width: 17px; min-height: 17px; height: 17px; accent-color: var(--mint) }
+.rankGuide { margin: 0 18px 12px; font-size: 13px; color: var(--fade) }
+.rankSwitch:not(:has(input:checked)) + .rankGuide { display: none }
+td.percentile {
+  background: linear-gradient(to right, var(--mint) var(--rank,0%),var(--line) var(--rank,0%))
+    center bottom 6px / calc(100% - 28px) 3px no-repeat;
 }

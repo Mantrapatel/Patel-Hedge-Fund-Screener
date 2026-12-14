@@ -134,3 +134,9 @@ Download the comparison CSV, basket JSON and matching source snapshot from Compa
 Combine up to eight numeric conditions with the existing search, sector, fundamentals, trend and coverage filters. Thresholds use unrounded values. Cash flow, net income, assets and revenue use billions of USD. Percent thresholds use percentage points, so enter 15 for 15%. Missing inputs never qualify. Repeating the same metric with lower and upper bounds creates a range.
 
 Each step counts survivors and missing observations among the remaining rows. Exact ticker searches take priority over partial name matches. The same selection drives Atlas, the table and its CSV. Pinned portfolio members remain independent. A saved screen stores criteria and table sort in browser storage, separately for daily and archived data. Reapplying it recalculates membership on the loaded snapshot. Keep the CSV for a record of prior results.
+
+### Sector percentiles
+
+Use **Factor screen → Sector leaders** for listings at or above the 75th sector percentile in both net margin and four-session return. Switch the results table to **Sector percentiles** to sort any of six measures. Expand a company’s metric to inspect its value, peer median, and lower, tied and higher counts.
+
+Each metric uses the full edition before any filter. Exclude the selected symbol and missing values. Require at least five other listings in the same sector. Compute 100 × (lower + tied / 2) / covered peers on unrounded values. The display rounds to one decimal. CSV includes unrounded ranks and peer counts. A higher percentile indicates a larger value, including for volatility. Drawdown is signed, so a value closer to zero is larger. Annual comparisons may span different fiscal years. This listing-level measure includes separate share classes. The equal-weight basket benchmark uses a distinct issuer-level cohort.

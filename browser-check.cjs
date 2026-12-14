@@ -255,6 +255,52 @@ const fs = require("fs");
       assert.ok(await p.locator("#screenDesk").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
       if (!process.argv[2]) await p.locator("#screenDesk").screenshot({path:"/tmp/psu110-"+width+".png"});
     }
+    const rankOf = (row,key) => {
+      const other = companies.filter(x => x.sector === row.sector && row !== x && Number.isFinite(x[key]));
+      if (other.length < 5 || !Number.isFinite(row[key])) return null;
+      const lower = other.filter(x => x[key] < row[key]).length;
+      const tied = other.filter(x => x[key] === row[key]).length;
+      return {rank:100*(lower+tied/2)/other.length,lower,tied,n:other.length};
+    };
+    await click("#screenPresets button:first-child");
+    const leaders = companies.filter(r => rankOf(r,"margin")?.rank >= 75 && rankOf(r,"move")?.rank >= 75);
+    assert.ok(leaders.length > 1);
+    assert.equal(await p.innerText("#screenCount"),"2 rules · "+leaders.length+" of "+companies.length+" match");
+    await click("#listNav");
+    await p.check("#rankTable");
+    await click("#head th:nth-child(3) button");
+    const sorted = leaders.sort((a,b)=>rankOf(b,"margin").rank-rankOf(a,"margin").rank ||
+      a.symbol.localeCompare(b.symbol));
+    assert.equal(await p.innerText("#rows tr:first-child button"), sorted[0].symbol);
+    const [rankDownload] = await Promise.all([p.waitForEvent("download"),click("#export")]);
+    const csvLines = fs.readFileSync(await rankDownload.path(),"utf8").split(/\r?\n/)
+      .map(line=>line.split('","').map(v=>v.replace(/^"|"$/g,"")));
+    const header = csvLines.shift();
+    assert.equal(csvLines.length,leaders.length);
+    for (const [i,row] of sorted.entries()) {
+      assert.equal(csvLines[i][0],row.symbol);
+      assert.equal(Number(csvLines[i][header.indexOf("Net margin pctile")]),rankOf(row,"margin").rank);
+      assert.equal(Number(csvLines[i][header.indexOf("marginPeers")]),rankOf(row,"margin").n);
+    }
+    for (const company of sorted.slice(0,2)) {
+      await p.fill("#query",company.symbol);
+      assert.equal(await title(),company.symbol);
+      const metric = p.locator('.peer details[data-metric="margin"]');
+      await metric.locator("summary").click();
+      const study = rankOf(company,"margin");
+      assert.equal(await metric.locator("b").innerText(),study.rank.toFixed(1));
+      assert.ok((await metric.innerText()).includes(study.n+" peers · "+study.lower+" below · "+study.tied+" tied"));
+    }
+    if (!process.argv[2]) await p.locator(".peer").screenshot({path:"/tmp/psu111.png"});
+    await p.fill("#query","");
+    await p.fill("#screenName","Ranked");
+    await click("#saveScreen");
+    await click("#reset");
+    await p.selectOption("#screenList","Ranked");
+    await click("#loadScreen");
+    assert.ok(await p.isChecked("#rankTable"));
+    assert.equal(await p.innerText("#rows tr:first-child button"),sorted[0].symbol);
+    await click("#mapNav");
     await click("#clearRules");
     assert.equal(await p.locator(".ruleRow").count(),0);
     await click("#screenDesk summary");

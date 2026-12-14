@@ -4,6 +4,7 @@ const screenDesk = (() => {
   let rules = [];
   const key = "psu-screens-v1-" + (archived ? "archive" : "daily");
   const presets = [
+    ["Sector leaders", [["marginRank","min","75"], ["moveRank","min","75"]]],
     ["Margin & cash", [["margin","min","15"], ["cash","above","0"]]],
     ["Steady gains", [["move","above","0"], ["vol","max","2"], ["draw","min","-5"]]],
     ["Profitable pullbacks", [["profit","above","0"], ["gap","below","0"]]],
@@ -38,7 +39,7 @@ const screenDesk = (() => {
     const name = $("screenName").value.trim();
     if (!name) return notice("Name this screen before saving.");
     if (savedOnly) return notice("Turn off Watchlist before saving a reusable screen.");
-    const item = {name, date: edition.asOf.slice(0,10), rules, sort, direction,
+    const item = {name, rankTable: $("rankTable").checked, date: edition.asOf.slice(0,10), rules, sort, direction,
       query: $("query").value, filters: Object.fromEntries(filterKeys.map(k => [k, $(k).value]))};
     if (!validScreen(item, options())) return notice("Check thresholds and search length before saving.");
     try {
@@ -73,6 +74,7 @@ const screenDesk = (() => {
     for (const k of filterKeys) $(k).value = item.filters[k];
     $("query").value = item.query;
     savedOnly = false;
+    $("rankTable").checked = item.rankTable === true || item.sort.endsWith("Rank");
     sort = item.sort;
     direction = item.direction;
     rules = item.rules;
@@ -133,7 +135,7 @@ const screenDesk = (() => {
       const row = $("ruleRows").children[i];
       row.querySelector("input").setAttribute("aria-invalid", String(invalid));
       const result = row.querySelector(".ruleCount");
-      result.textContent = invalid ? "Enter a number" : blocked ? "Waiting for a valid rule" :
+      result.textContent = invalid ? (rules[i].key.endsWith("Rank") ? "Enter 0 to 100" : "Enter a number") : blocked ? "Waiting for a valid rule" :
         passed + " of " + count + " pass · " + missing + " missing";
       result.style.setProperty("--pass", (base.length ? 100*passed/base.length : 0) + "%");
       blocked ||= invalid;

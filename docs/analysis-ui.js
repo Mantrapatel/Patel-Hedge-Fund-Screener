@@ -152,33 +152,34 @@ function renderBasket() {
 }
 function renderPeers(d, r) {
   const panel = el("div", null, "peer");
-  for (const k of ["move", "margin", "vol"]) {
-    const group = peerSummary(data, r, k);
-    if (!group) continue;
-    const row = el("div", null, "line");
-    row.append(
-      el("span", fields[k]),
-      el("small", "Median " + pct(group.median) + " · " + group.n + " peers"),
-    );
-    const scale = el("div", null, "scale");
-    const marker = el("div");
-    marker.style.left = group.rank + "%";
-    scale.append(marker);
-    panel.append(
-      row,
-      scale,
-      el("small", "Percentile " + group.rank.toFixed(0) + " / 100"),
-    );
+  const stats = sectorStats.get(r);
+  if (!stats || !rankedMetrics.some(k => stats[k])) return;
+  panel.append(el("div", "Sector percentile · 0 to 100", "label"),
+    el("h3", r.sector), el("p", "Select a row for the peer counts. Higher means a larger value, including risk."));
+  for (const k of rankedMetrics) {
+    const group = stats[k];
+    const row = el("details");
+    row.dataset.metric = k;
+    const head = el("summary");
+    const scale = el("span", null, "rankScale");
+    scale.setAttribute("aria-hidden", "true");
+    head.append(el("span", fields[k]), scale,
+      el("b", group ? group.rank.toFixed(1) : "—"));
+    row.append(head);
+    if (group) {
+      scale.style.setProperty("--rank", group.rank + "%");
+      scale.append(el("i"));
+      const value = v => k === "cash" ? compact(v) : pct(v);
+      row.append(el("p", r.symbol + " " + value(r[k]) + " · Median " + value(group.median)),
+        el("p", group.n + " peers · " + group.lower + " below · " +
+          group.tied + " tied · " + group.higher + " above"));
+    } else {
+      row.append(el("p", num(r[k]) ? "Fewer than five covered peers." : "Company value unavailable."));
+    }
+    panel.append(row);
   }
-  if (panel.childElementCount)
-    d.append(
-      el("h3", "Within " + r.sector),
-      el(
-        "small",
-        "All other covered sector securities · Higher means larger, including risk.",
-      ),
-      panel,
-    );
+  panel.append(el("p", "All other covered listings in this sector, including separate share classes. Each tie counts half. Annual reporting periods can differ."));
+  d.append(panel);
 }
 let replayTimer = null;
 function pauseReplay() {

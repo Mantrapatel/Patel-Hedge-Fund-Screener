@@ -629,8 +629,8 @@ function detail() {
 }
 function order() {
   rows.sort((a, b) => {
-    const x = a[sort],
-      y = b[sort];
+    const x = screenValue(a, sort),
+      y = screenValue(b, sort);
     if (x == null || y == null) return (x == null) - (y == null);
     return (
       direction * (typeof x === "string" ? x.localeCompare(y) : x - y) ||
@@ -638,15 +638,17 @@ function order() {
     );
   });
 }
+const rankLabels = Object.fromEntries(rankedMetrics.map(k => [k+"Rank",fields[k]+" pctile"]));
 function table() {
   $("head").replaceChildren();
   $("rows").replaceChildren();
-  const columns = Object.keys(fields).slice(0, 8);
+  const columns = $("rankTable").checked
+    ? ["symbol", "close", ...Object.keys(rankLabels)] : Object.keys(fields).slice(0, 8);
   for (const key of columns) {
     const th = el("th");
     th.append(
       button(
-        fields[key] + (sort === key ? (direction > 0 ? " ↑" : " ↓") : ""),
+        (rankLabels[key] || fields[key]) + (sort === key ? (direction > 0 ? " ↑" : " ↓") : ""),
         () => {
           direction = sort === key ? -direction : key === "symbol" ? 1 : -1;
           sort = key;
@@ -664,7 +666,12 @@ function table() {
     for (const k of columns) {
       const td = el("td");
       if (k === "symbol") td.append(button(r.symbol, () => select(r)));
-      else td.textContent = format(r, k);
+      else if (rankLabels[k]) {
+        const value = screenValue(r,k);
+        td.textContent = num(value) ? value.toFixed(1) : "—";
+        if (num(value)) td.style.setProperty("--rank",value+"%");
+        td.className = "percentile";
+      } else td.textContent = format(r, k);
       tr.append(td);
     }
     $("rows").append(tr);
@@ -706,20 +713,26 @@ function compare() {
   }
 }
 function download() {
-  const keys = [...Object.keys(fields), "priceDate", "source"];
+  const keys = [...Object.keys(fields), "priceDate", "source", "sector",
+    ...Object.keys(rankLabels), ...rankedMetrics.map(k => k+"Peers")];
+  function exportValue(row, key) {
+    if (key === "priceDate") return row.bars?.at(-1)[0];
+    if (key.endsWith("Peers")) return sectorStats.get(row)?.[key.slice(0,-5)]?.n;
+    return screenValue(row,key);
+  }
   const escaped = (v) => '"' + String(v ?? "").replaceAll('"', '""') + '"';
   const csv = [
     keys
       .map(
         (k) =>
-          (fields[k] || k) +
+          (rankLabels[k] || fields[k] || k) +
           (["move", "gap", "margin", "vol", "draw"].includes(k) ? " (%)" : ""),
       )
       .map(escaped)
       .join(","),
     ...rows.map((r) =>
       keys
-        .map((k) => escaped(k === "priceDate" ? r.bars?.at(-1)[0] : r[k]))
+        .map((k) => escaped(exportValue(r,k)))
         .join(","),
     ),
   ].join("\r\n");
@@ -746,6 +759,7 @@ $("reset").onclick = () => {
   direction = 1;
   $("axis").value = "margin";
   $("latest").click();
+  $("rankTable").checked = false;
   screenDesk.reset();
 };
 $("saved").onclick = () => {
@@ -759,6 +773,14 @@ $("prev").onclick = () => {
 $("next").onclick = () => {
   page++;
   table();
+};
+$("rankTable").onchange = () => {
+  sort = "symbol";
+  direction = 1;
+  page = 0;
+  order();
+  table();
+  chips();
 };
 $("export").onclick = download;
 $("axis").onchange = draw;
@@ -779,6 +801,7 @@ async function start() {
     verifyEdition(snapshot);
     showEdition(snapshot);
     data = snapshot.rows;
+    indexSectorRanks(data);
     try {
       for (const symbol of JSON.parse(
         localStorage.getItem("phf-watch") || "[]",

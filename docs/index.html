@@ -103,7 +103,7 @@
           <div class="screenBody">
             <div class="ruleActions"><b>Replace rules with</b><div id="screenPresets"></div></div>
             <p>Every rule must pass after the filters above. Counts follow rule order. Bars show the share of the starting set left. Missing values drop out.
-              Annual figures use each company’s reported fiscal year. Replay uses the selected cohort from this edition.</p>
+              Annual figures use each company’s reported fiscal year. Sector percentiles use all covered listings in each sector before filtering. Replay uses the selected cohort from this edition.</p>
             <div id="ruleRows"></div>
             <div class="ruleActions"><button id="addRule" class="primary">+ Add rule</button>
               <button id="clearRules" disabled>Clear rules</button>
@@ -164,6 +164,8 @@
               <div class="caption">
                 <b id="count"></b><button id="export">Export CSV ↓</button>
               </div>
+              <label class="rankSwitch"><input type="checkbox" id="rankTable" /> Sector percentiles</label>
+              <p class="rankGuide">0–100 · Larger means a higher value, including volatility. Ranks use all covered sector listings before filtering.</p>
               <div class="scroll">
                 <table>
                   <thead>
