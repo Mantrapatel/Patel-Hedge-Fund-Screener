@@ -3,6 +3,21 @@ function renderBasket() {
   const host = $("basket");
   host.replaceChildren();
   const items = [...pinned];
+  const picker = $("addHolding");
+  picker.disabled = pinned.size >= 4;
+  picker.replaceChildren(new Option(picker.disabled ? "Four stocks selected" : "+ Add stock", ""));
+  if (!picker.disabled) {
+    for (const r of data) {
+      if (!pinned.has(r)) picker.add(new Option(r.symbol + " · " + r.name, r.symbol));
+    }
+  }
+  picker.onchange = () => {
+    const row = data.find((r) => r.symbol === picker.value);
+    if (!row || pinned.has(row) || pinned.size >= 4) return;
+    pinned.add(row);
+    compare();
+    detail();
+  };
   if (!items.length) return;
   host.append(
     el("div", "02 / HISTORICAL EXPERIMENT", "label"),
@@ -78,7 +93,9 @@ function renderBasket() {
       cell.append(el("small", label), el("b", pct(value)));
       grid.append(cell);
     }
-    result.append(grid, el("h3", "Contribution to return"));
+    result.append(grid);
+    renderDrawdowns(result, model);
+    result.append(el("h3", "Contribution to return"));
     for (const p of parts) {
       const line = el("div", null, "line");
       line.append(
@@ -311,4 +328,73 @@ function renderRisk(host, { risk, dates, parts, volatility }) {
     ),
   );
   section.append(details);
+}
+
+function renderDrawdowns(host, { episodes, dates, path }) {
+  const panel = el("section", null, "drawdowns");
+  host.append(panel);
+  const head = el("div", null, "dd-head");
+  head.append(el("h3", "Inside the drawdown"));
+  panel.append(head);
+  if (!episodes.length) {
+    panel.append(el("p", "No decline below a prior closing high in this window."));
+    return;
+  }
+  const picker = el("select");
+  picker.setAttribute("aria-label", "Drawdown ranked by depth");
+  episodes.forEach((e, i) =>
+    picker.add(new Option((i + 1) + "  /  " + pct(e.depth) + "  ·  " + dates[e.trough], i)),
+  );
+  head.append(picker);
+  const plot = el("div", null, "dd-plot");
+  const report = el("div");
+  report.setAttribute("aria-live", "polite");
+  panel.append(plot, report);
+  let high = path[0];
+  const losses = path.map((value) => {
+    high = Math.max(high, value);
+    return 100 * (value / high - 1);
+  });
+  const x = (i) => (i * 596) / (path.length - 1) + 2;
+  const y = (loss) => 9 + (loss * 86) / episodes[0].depth;
+  function show() {
+    const { peak, trough, recovery, contributions, depth } = episodes[picker.selectedIndex];
+    const end = recovery ?? path.length - 1;
+    const line = (a, b) => losses.slice(a, b + 1).map((loss, i) => x(i + a) + "," + y(loss)).join(" ");
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 600 106");
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Decline from each prior high. Selected low " + pct(depth) + " on " + dates[trough]);
+    svg.innerHTML = `<path d="M2 9H598 M2 52H598 M2 95H598" stroke="var(--line)" stroke-dasharray="3 4"/>
+      <polygon points="${line(0, path.length - 1)} 598,9" fill="var(--fade)" opacity=".13"/>
+      <polygon points="${line(peak, end)} ${x(end)},9" fill="var(--violet)" opacity=".22"/>
+      <polyline points="${line(0,path.length-1)}" fill="none" stroke="var(--fade)" stroke-width="1.5"/>
+      <polyline points="${line(peak,trough)}" fill="none" stroke="var(--violet)" stroke-width="3"/>
+      <polyline points="${line(trough,end)}" fill="none" stroke="var(--mint)" stroke-width="2"/>
+      <circle cx="${x(trough)}" cy="${y(depth)}" r="4" fill="var(--gold,#daff53)"/>`;
+    plot.replaceChildren(svg);
+    const timeline = el("div", null, "dd-dates");
+    for (const [label, value] of [["Peak", dates[peak]], ["Low", dates[trough]], ["Recovered", dates[recovery] ?? "Still below"]]) {
+      const cell = el("div");
+      cell.append(el("small", label), el("strong", value));
+      timeline.append(cell);
+    }
+    report.replaceChildren(timeline);
+    report.append(el("p", pct(depth) + " over " + (trough - peak) +
+      ((trough - peak) === 1 ? " interval. " : " intervals. ") + (recovery == null ? "Below the peak through " + dates.at(-1) + "." :
+      "Back to the peak " + (recovery - trough) + ((recovery - trough) === 1 ? " interval after the low." : " intervals after the low."))));
+    const scale = Math.max(...contributions.map((c) => Math.abs(c.points)));
+    for (const {symbol, points} of [...contributions].sort((a,b) => a.points - b.points)) {
+      const row = el("div", null, "dd-holding");
+      const rail = el("div", null, "risk-rail");
+      const bar = el("div", null, points < 0 ? "offset" : "increase");
+      bar.style.width = 50 * Math.abs(points) / scale + "%";
+      rail.append(bar);
+      row.append(el("span", symbol), rail, el("span", (points > 0 ? "+" : "") + points.toFixed(2) + " pp"));
+      report.append(row);
+    }
+    report.append(el("small", "Each holding’s change from peak to low, divided by the basket’s peak value. Positive contributions offset losses. Values in percentage points."));
+  }
+  picker.onchange = show;
+  show();
 }

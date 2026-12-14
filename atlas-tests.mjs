@@ -104,3 +104,59 @@ test("Sector band uses a fixed group, excludes self and rejects unmatched sessio
   assert.equal(sessionStudy(rows, selected, 10).points[0].median, null);
   assert.equal(sessionStudy(rows, selected, 10).points[0].sma, null);
 });
+
+test("Drawdowns use last high, first low and first full recovery, deepest first", () => {
+  const prices = [100, 100, 90, 90, 95, 100, 120, 102, 96, 115, 108];
+  const m = basket([series("A", prices)], [1]);
+  assert.equal(m.drawdown, -20);
+  assert.deepEqual(
+    Array.from(m.episodes, (e) => [e.peak, e.trough, e.recovery, e.depth]),
+    [[6, 8, null, -20], [1, 2, 5, -10]],
+  );
+});
+
+test("Tied drawdowns stay chronological and rising or flat baskets have no episodes", () => {
+  const m = basket([series("A", [100, 90, 110, 99, 111])], [1]);
+  assert.deepEqual(Array.from(m.episodes, (e) => e.peak), [0, 2]);
+  assert.equal(m.episodes[1].recovery, 4);
+  assert.equal(basket([a, b], [1, 1]).episodes.length, 0);
+  assert.equal(basket([series("A", [1, 2, 3, 4, 5])], [1]).episodes.length, 0);
+});
+
+test("Drawdown contributions use the peak basket value including drift, not initial weights", () => {
+  // At the peak the holdings are worth 100 and 50, then 60 and 60.
+  const m = basket([
+    series("X", [100, 200, 120, 150, 190]),
+    series("Y", [100, 100, 120, 130, 120]),
+    {},
+  ], [1, 1, 0]);
+  const [e] = m.episodes;
+  assert.equal(e.depth, -20);
+  assert.deepEqual(Array.from(e.contributions, (c) => c.symbol), ["X", "Y"]);
+  assert.ok(Math.abs(e.contributions[0].points + 100 * 40 / 150) < 1e-10);
+  assert.ok(Math.abs(e.contributions[1].points - 100 * 10 / 150) < 1e-10);
+  assert.equal(e.recovery, 4);
+});
+
+test("Drawdown attribution matches exhaustive peak/trough search on the public snapshot", () => {
+  const { rows } = JSON.parse(fs.readFileSync("docs/daily.json", "utf8"));
+  const priced = rows.filter((r) => r.bars?.length >= 5);
+  assert.ok(priced.length >= 3);
+  for (let i = 0; i + 2 < priced.length; i += 3) {
+    const m = basket(priced.slice(i, i + 3), [2, 3, 7]);
+    let worst = 0;
+    for (let j = 0; j < m.path.length; j++)
+      for (let k = j + 1; k < m.path.length; k++)
+        worst = Math.min(worst, 100 * (m.path[k] / m.path[j] - 1));
+    assert.ok(Math.abs(m.drawdown - worst) < 1e-10);
+    for (const e of m.episodes) {
+      const total = e.contributions.reduce((sum, c) => sum + c.points, 0);
+      assert.ok(Math.abs(total - e.depth) < 1e-10);
+      assert.ok(e.peak < e.trough && e.depth < 0);
+      if (e.recovery !== null) {
+        assert.ok(e.recovery > e.trough);
+        assert.ok(m.path[e.recovery] >= m.path[e.peak] - 1e-10);
+      }
+    }
+  }
+});

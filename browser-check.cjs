@@ -33,10 +33,10 @@ const fs = require("fs");
     await p.goto(url);
     await p.waitForTimeout(400);
     await p.waitForSelector("#detail h2");
-    assert.equal(await p.title(), "Patel Research Universe · Market Atlas");
+    assert.equal(await p.title(), "Patel Stock Universe · Market Atlas");
     assert.equal(
       (await p.innerText(".brand")).trim(),
-      "Patel Research Universe",
+      "Patel Stock Universe",
     );
     const click = (s) => p.click(s);
     const title = () => p.textContent("#detail h2");
@@ -75,7 +75,21 @@ const fs = require("fs");
     await click("#compareNav");
     assert.match(await p.innerText("#compare"), /AVGO.*AAPL/);
     assert.match(await p.innerText("#basket"), /Contribution/);
+    const episodes = p.locator(".drawdowns select");
+    const episodeCount = await episodes.locator("option").count();
+    if (episodeCount) {
+      assert.equal(await p.locator(".dd-holding").count(), 2);
+      if (episodeCount > 1) {
+        const first = await p.innerText(".dd-dates");
+        await episodes.selectOption("1");
+        assert.notEqual(await p.innerText(".dd-dates"), first);
+      }
+    }
     await p.locator("#basket input").first().fill("0");
+    assert(!((await p.innerText(".drawdowns")).includes("AVGO")));
+    await p.locator("#basket input").last().fill("0");
+    assert.equal(await p.locator(".drawdowns").count(), 0);
+    assert.match(await p.innerText("#basket"), /positive weight/);
     assert.equal(await p.locator(".correlation").count(), 0);
     await click("#basket button");
     assert.equal(await p.locator(".correlation td").count(), 4);
@@ -91,6 +105,12 @@ const fs = require("fs");
     await click("#compare td button");
     assert.equal(await p.locator(".risk-row").count(), 0);
     await click("#clear");
+    for (const ticker of ["MSFT", "AAPL", "NVDA", "GOOG"])
+      await p.selectOption("#addHolding", ticker);
+    assert.equal(await p.isDisabled("#addHolding"), true);
+    assert.equal(await p.locator("#compare td button").count(), 4);
+    await click("#clear");
+    assert.equal(await p.isDisabled("#addHolding"), false);
     await click("#listNav");
     await click("#reset");
     await click("#next");
@@ -347,10 +367,10 @@ const fs = require("fs");
     await p.reload();
     await click("#notice button");
     await p.waitForSelector("#detail h2");
-    assert.equal(await p.title(), "Patel Research Universe · Market Atlas");
+    assert.equal(await p.title(), "Patel Stock Universe · Market Atlas");
     assert.equal(
       (await p.innerText(".brand")).trim(),
-      "Patel Research Universe",
+      "Patel Stock Universe",
     );
     await p.goto(url + "?archive=1");
     await p.waitForSelector("#detail h2");

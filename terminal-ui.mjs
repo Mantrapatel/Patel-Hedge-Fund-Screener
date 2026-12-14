@@ -2,7 +2,7 @@ import {TERMINAL_MODES} from './terminal-model.mjs';
 import fs from 'node:fs';
 const read=f=>fs.readFileSync(new URL(f,import.meta.url),'utf8');
 const icon='<svg width="38" height="38" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="9" fill="#c1ee77"/><path d="M10 29V10h12c11 0 10 13 0 13h-6v6z" fill="#14251f"/><path d="M16 15v4h6c4 0 4-4 0-4z" fill="#c1ee77"/></svg>';
-const brand='<span class="terminal-brand">'+icon+'<span>Patel Research Universe<small>RESEARCH TERMINAL</small></span></span>';
+const brand='<span class="terminal-brand">'+icon+'<span>Patel Stock Universe<small>RESEARCH TERMINAL</small></span></span>';
 const destinations=TERMINAL_MODES.map(([id,label,group],i)=>[id,String(i+1),label,group]);
 export function terminalPage(html,broad=false){
  const style='<style>'+read('./terminal.css')+read('./cockpit.css')+read('./newsdesk.css')+read('./workflow.css')+read('./terminal-dashboard.css')+read('./command-desk.css')+'</style>';

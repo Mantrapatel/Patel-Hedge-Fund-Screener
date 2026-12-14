@@ -1,0 +1,11 @@
+.drawdowns { margin: 20px 0; border-block: 1px solid var(--line); padding: 16px 0; }
+.dd-head { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+.dd-head h3 { margin:0; }
+.dd-head select { max-width:100%; font-variant-numeric:tabular-nums; }
+.dd-plot svg { display:block; width:100%; overflow:visible; margin:16px 0; }
+.dd-dates { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; }
+.dd-dates strong { display:block; font: 500 clamp(11px,1.2vw,15px) ui-monospace,monospace; }
+.dd-dates div:last-child { text-align:right; }
+.dd-dates div:nth-child(2) { text-align:center; color:var(--violet); }
+.dd-holding { display:grid; grid-template-columns:52px 1fr 86px; align-items:center; gap:6px; margin:10px 0; font:12px ui-monospace,monospace; }
+.dd-holding span:last-child { text-align:right; }

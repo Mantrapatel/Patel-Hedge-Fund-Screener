@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: patel-research-universe-screener
+    name: patel-stock-universe-screener
     runtime: node
     plan: free
     buildCommand: node build.mjs

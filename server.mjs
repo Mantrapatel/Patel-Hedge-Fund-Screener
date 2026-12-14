@@ -39,4 +39,4 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify({error:'Request failed'}));
   }
 });
-server.listen(port, host, () => console.log('Patel Research Universe listening on ' + origin));
+server.listen(port, host, () => console.log('Patel Stock Universe listening on ' + origin));

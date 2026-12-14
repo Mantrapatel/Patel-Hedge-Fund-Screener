@@ -49,24 +49,61 @@ function basket(series, weights) {
     };
   });
   const path = dates.map((_, i) => parts.reduce((a, b) => a + b.values[i], 0));
+  if (path.some((value) => !Number.isFinite(value) || value <= 0)) return null;
   const daily = path.slice(1).map((p, i) => 100 * (p / path[i] - 1));
   const mean = daily.reduce((a, b) => a + b, 0) / daily.length;
   const volatility = Math.sqrt(
     daily.reduce((s, x) => s + (x - mean) ** 2, 0) / (daily.length - 1),
   );
-  const drawdown = Math.min(
-    ...path.map((v, i) => 100 * (v / Math.max(...path.slice(0, i + 1)) - 1)),
-  );
+  if (!Number.isFinite(volatility)) return null;
+  const episodes = drawdownEpisodes(parts, path);
   return {
     dates,
     path,
     parts,
     volatility,
-    drawdown,
+    drawdown: episodes[0]?.depth ?? 0,
+    episodes,
     change: path.at(-1) - 100,
     risk: attribution(parts, path, daily, volatility),
   };
 }
+// Non-overlapping declines from a running high. Use the last close on a
+// peak plateau and the first low on a trough plateau. Treat machine-scale
+// rounding in an otherwise flat or fully recovered portfolio as a tie.
+function drawdownEpisodes(parts, path) {
+  const episodes = [];
+  let peak = 0;
+  let trough = 0;
+  function record(recovery) {
+    if (peak === trough) return;
+    const base = path[peak];
+    episodes.push({
+      peak,
+      trough,
+      recovery,
+      depth: ((path[trough] - base) / base) * 100,
+      // Each value includes the holding's drift up to the portfolio peak.
+      // Individual asset highs and initial weights would not reconcile.
+      contributions: parts.map(({ symbol, values }) => ({
+        symbol,
+        points: ((values[trough] - values[peak]) / base) * 100,
+      })),
+    });
+  }
+  for (let i = 1; i < path.length; i++) {
+    const tolerance = 32 * Number.EPSILON * path[peak];
+    if (path[i] >= path[peak] - tolerance) {
+      record(i);
+      peak = trough = i;
+    } else if (path[i] < path[trough] - tolerance) {
+      trough = i;
+    }
+  }
+  record(null);
+  return episodes.sort((a, b) => a.depth - b.depth || a.peak - b.peak);
+}
+
 // Let each holding drift with its price. Daily contributions sum to the
 // basket return because every dollar change uses the prior basket value.
 function attribution(parts, path, daily, volatility) {

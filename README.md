@@ -1,18 +1,20 @@
-# Patel Research Universe — Evidence-first equity screener
+# Patel Stock Universe — Evidence-first equity screener
 
 A research terminal for scanning a public-company universe, tracing company and event claims to sources, and keeping missing evidence visibly unresolved. This is a software project and research prototype, not an investment product.
 
-[Open Patel Research Universe](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/)
+[Open Patel Stock Universe](https://mantrapatel.github.io/Patel-Stock-Universe/)
 
 ## Market Atlas · Public edition
 
-Explore the latest published daily closes in [Market Atlas](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/). Start with Broadcom, replay the last ten sessions on the map, then pin two securities under Compare. Vary the weights to inspect the historical basket path, drawdown and return contributions.
+Explore the latest published daily closes in [Market Atlas](https://mantrapatel.github.io/Patel-Stock-Universe/). Start with Broadcom, replay the last ten sessions on the map, then pin two securities under Compare. Vary the weights to inspect the historical basket path, drawdown and return contributions.
+
+Inside the drawdown ranks declines by depth. Choose a trough to see the peak, first recovery if observed, and the loss or offset from each holding. Each contribution is the change in that position’s value between the basket peak and trough divided by the total basket value at the peak. These contributions sum to the basket decline before rounding. The latest tied peak and first tied trough define each interval.
 
 Compare includes a daily return correlation matrix and volatility contributions for two to four positively weighted holdings with at least eight aligned returns. The calculation tracks the drift of each holding as prices change. Small samples are descriptive and should not be extrapolated. Flat series have undefined correlations.
 
 For the optional desktop and mobile smoke test, make Playwright available to Node and install Chrome. Run `node browser-check.cjs` from the project root. Provide the GitHub Pages URL as an argument to test a deployed copy.
 
-The daily edition uses up to 60 end-of-day closes per security. The date in the header identifies the actual last close. The [October 2026 archive](https://mantrapatel.github.io/Patel-Hedge-Fund-Screener/?archive=1) retains its own original prices and headlines. The daily edition keeps recent filing activity separate from news sentiment. Neither mode provides intraday prices. The Method panel explains the formulas, missing observations and risk of hindsight. Headline keywords measure wording only.
+The daily edition uses up to 60 end-of-day closes per security. The date in the header identifies the actual last close. The [October 2026 archive](https://mantrapatel.github.io/Patel-Stock-Universe/?archive=1) retains its own original prices and headlines. The daily edition keeps recent filing activity separate from news sentiment. Neither mode provides intraday prices. The Method panel explains the formulas, missing observations and risk of hindsight. Headline keywords measure wording only.
 
 Run from the repository root with Python 3.9+ and Node 24.
 
@@ -51,7 +53,7 @@ A scan may stop at its request/time budget. Completed rows can be retained while
 
 ## Optional Node deployment
 
-[Deploy to Render](https://render.com/deploy?repo=https://github.com/Mantrapatel/Patel-Hedge-Fund-Screener)
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/Mantrapatel/Patel-Stock-Universe)
 
 The blueprint runs a single Node web service on the free plan. Local SQLite history is temporary and clears on sleep, restart or redeploy. The first visit after inactivity can take longer. Keep copies of any results you need.
 

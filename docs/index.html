@@ -3,12 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Patel Research Universe · Market Atlas</title>
+    <title>Patel Stock Universe · Market Atlas</title>
     <meta
       name="description"
       content="Explore 503 securities across price momentum, profitability and news. An interactive equity research project by Mantra Patel."
     />
     <link rel="stylesheet" href="atlas.css" />
+    <link rel="stylesheet" href="drawdown.css" />
     <script defer src="lab.js"></script>
     <script defer src="analysis-ui.js"></script>
     <script defer src="study.js"></script>
@@ -22,10 +23,10 @@
       <a class="brand" href="./"
         ><svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true">
           <path
-            fill="#96ffe1"
-            d="M3 34 14 6h14q15 0 8 14-4 7-12 7h-6l3-7h4q3 0 4-3t-3-4h-7l-8 21z"
+            fill="#daff53"
+            d="M3 36V4h20c16 0 16 22 0 22h-6v-7h6c6 0 6-8 0-8H10v25z M17 36v-6h7l6 6z"
           /></svg
-        >Patel Research Universe</a
+        >Patel Stock Universe</a
       >
       <nav>
         <button id="mapNav" aria-pressed="true">Atlas</button
@@ -151,9 +152,9 @@
                 <b>Side by side</b><button id="clear">Clear comparison</button>
               </div>
               <p>
-                Add up to four companies from their research panels. Comparisons
-                stay pinned while you filter.
+                Choose up to four stocks. The basket stays pinned while you filter the market.
               </p>
+              <select id="addHolding" aria-label="Add a stock to the basket"></select>
               <div id="basket"></div>
               <div class="scroll"><table id="compare"></table></div>
             </div>
@@ -270,7 +271,7 @@
           <span
             >Mantra Patel &nbsp; / &nbsp; End-of-day research · No trading
             signals</span
-          ><a href="https://github.com/Mantrapatel/Patel-Hedge-Fund-Screener"
+          ><a href="https://github.com/Mantrapatel/Patel-Stock-Universe"
             >Project source ↗</a
           >
         </footer>
@@ -282,9 +283,9 @@
       <h2>How to read the Atlas</h2>
       <p>
         Use the map to find outliers. Search or open Screener to inspect
-        overlapping or missing points. The axes use a symmetric log scale to
-        keep extreme values visible. Equal distances represent different
-        percentage changes. Guide lines cross at zero.
+        overlapping or missing points. Each axis uses an inverse hyperbolic sine scale centered on its median.
+        This spreads out the dense middle and compresses the extremes. The bars above
+        the plot count companies in each column. Equal widths can cover different return ranges.
       </p>
       <h3>Price and risk</h3>
       <p>
@@ -301,7 +302,7 @@
         under CC BY-SA 4.0, matched by ticker and filing issuer ID. The archive
         uses the
         <a
-          href="https://github.com/Mantrapatel/Patel-Hedge-Fund-Screener/blob/main/sp500.html"
+          href="https://github.com/Mantrapatel/Patel-Stock-Universe/blob/main/sp500.html"
           >October 6 scan</a
         >
         of a
@@ -340,7 +341,7 @@
         The October archive includes only source records with a confirmed
         subject and no attribution warning are included. A small
         <a
-          href="https://github.com/Mantrapatel/Patel-Hedge-Fund-Screener/blob/main/screener.py"
+          href="https://github.com/Mantrapatel/Patel-Stock-Universe/blob/main/screener.py"
           >Python word list</a
         >
         tags headline wording. Positive and negative terms together produce

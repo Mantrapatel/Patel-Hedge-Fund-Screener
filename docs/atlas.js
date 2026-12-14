@@ -183,7 +183,6 @@ function view(v) {
   if (v === "compare") compare();
   experiment(current, v === "test");
 }
-const signed = (x) => Math.sign(x) * Math.log1p(Math.abs(x));
 function draw() {
   if (mode !== "map" || $("app").hidden) return;
   const canvas = $("map"),
@@ -215,14 +214,48 @@ function draw() {
     ? "Missing paired values. Try another axis or open Screener."
     : "No matches. Reset the filters.";
   $("tip").hidden = true;
-  const bounds = (key) => {
-    const a = plot.map((r) => signed(positions.get(r)[key]));
-    return [Math.min(-0.25, ...a), Math.max(0.25, ...a)];
-  };
-  const [x0, x1] = bounds("move"),
-    [y0, y1] = bounds(k);
-  const x = (v) => 51 + ((signed(v) - x0) / (x1 - x0)) * (w - 82);
-  const y = (v) => h - 34 - ((signed(v) - y0) / (y1 - y0)) * (h - 65);
+  const palette = getComputedStyle(canvas);
+  const token = (name, fallback) => palette.getPropertyValue(name).trim() || fallback;
+  const ground = token("--bg", "#10161b"),
+    ink = token("--ink", "#e5eced"),
+    dim = token("--muted", "#adbec2"),
+    grid = token("--line", "#2a363d"),
+    up = token("--mint", "#71e6c3"),
+    down = token("--violet", "#ff8868"),
+    focus = token("--gold", "#daff53");
+  ctx.fillStyle = ground;
+  ctx.fillRect(0, 0, w, h);
+  points = [];
+  if (!plot.length || w < 120 || h < 150) {
+    canvas.setAttribute("aria-label", $("coverage").textContent);
+    return;
+  }
+
+  const small = w < 500;
+  const left = small ? 43 : 53, right = w - (small ? 12 : 24);
+  const top = small ? 56 : 69, bottom = h - 30;
+  const width = right - left;
+  const mono = 'ui-monospace, "SFMono-Regular", Consolas, monospace';
+  // Focus resolution near the median while keeping extreme values in view.
+  // Both the ticks and markers use the same monotone transform.
+  function scale(key, start, end, softness) {
+    const values = plot.map((r) => positions.get(r)[key]).sort((a, b) => a - b);
+    const center = values[Math.floor(values.length / 2)];
+    const transform = (v) => Math.asinh((v - center) / softness);
+    const low = transform(Math.min(key === "vol" ? 0 : -1, values[0]));
+    const high = transform(Math.max(1, values.at(-1)));
+    return (v) => start + ((transform(v) - low) / (high - low)) * (end - start);
+  }
+  const x = scale("move", left + 8, right - 8, 2.5);
+  const y = scale(k, bottom - 9, top + 10, { margin: 7, gap: 1.5, vol: 1 }[k]);
+  points = plot.map((r) => {
+    const pos = positions.get(r);
+    return {
+      r, pos, k, a: x(pos.move), b: y(pos[k]),
+      color: pos.gap > 0 ? up : pos.gap < 0 ? down : ink,
+    };
+  });
+  const active = points.find((p) => p.r === current);
   function line(a, b, c, d, color) {
     ctx.strokeStyle = color;
     ctx.beginPath();
@@ -230,39 +263,15 @@ function draw() {
     ctx.lineTo(c, d);
     ctx.stroke();
   }
-  ctx.font = "10px monospace";
-  ctx.fillStyle = "#8a9dbf";
-  for (const [vertical, fn, limit] of [
-    [true, x, w],
-    [false, y, h],
-  ]) {
-    const labels = [];
-    for (const v of [
-      0, 1, -1, 5, -5, 20, -20, 100, -100, 500, -500, 2000, -2000,
-    ]) {
-      const a = fn(v);
-      if (
-        a < 20 ||
-        a > limit - 20 ||
-        labels.some((b) => Math.abs(b - a) < (vertical ? 42 : 21))
-      )
-        continue;
-      labels.push(a);
-      const color = v === 0 ? "#506682" : "#25364c";
-      if (vertical) {
-        line(a, 13, a, h - 25, color);
-        ctx.textAlign = "center";
-        ctx.fillText(v + "%", a, h - 7);
-      } else {
-        line(43, a, w - 12, a, color);
-        ctx.textAlign = "right";
-        ctx.fillText(v + "%", 39, a + 3);
-      }
-    }
+  function text(label, a, b, color, align = "left", font = "11px") {
+    ctx.font = font + " " + mono;
+    ctx.textAlign = align;
+    ctx.fillStyle = color;
+    ctx.fillText(label, a, b);
   }
-  function circle(a, b, r, fill, stroke) {
+  function circle(a, b, radius, fill, stroke) {
     ctx.beginPath();
-    ctx.arc(a, b, r, 0, 2 * Math.PI);
+    ctx.arc(a, b, radius, 0, 2 * Math.PI);
     if (fill) {
       ctx.fillStyle = fill;
       ctx.fill();
@@ -272,42 +281,105 @@ function draw() {
       ctx.stroke();
     }
   }
-  points = plot.map((r) => ({
-    r,
-    pos: positions.get(r),
-    k,
-    a: x(positions.get(r).move),
-    b: y(positions.get(r)[k]),
-  }));
-  ctx.globalCompositeOperation = "lighter";
-  for (const { pos: r, a, b } of points) {
-    const hue = r.gap > 0 ? "#63ffce" : r.gap < 0 ? "#a784ff" : "#eeeeff";
-    const g = ctx.createRadialGradient(a, b, 0, a, b, 13);
-    g.addColorStop(0, hue + (w < 500 ? "19" : "38"));
-    g.addColorStop(1, hue + "00");
-    circle(a, b, 13, g);
-    circle(a, b, w < 500 ? 1.55 : 2.55, hue);
+
+  // One count per marker. Equal screen bins have variable return widths.
+  const bins = Array(Math.max(8, Math.floor(width / (small ? 7 : 9)))).fill(0);
+  const step = width / bins.length;
+  const bin = (p) => Math.floor((p.a - left) / step);
+  for (const p of points) bins[bin(p)]++;
+  const peak = Math.max(...bins);
+  text(small ? "RETURN COUNTS" : "4-SESSION RETURN  /  COUNT BY COLUMN", left, 15, dim);
+  if (width > 203) text("ASINH AXES", right, 15, dim, "right");
+  canvas.setAttribute("aria-label",
+    $("axisTitle").textContent + ". " + $("coverage").textContent +
+    ". The histogram counts companies per column. Axis spacing expands near each median. " +
+    "Use Screener for keyboard access to all companies.");
+  for (const [i, n] of bins.entries()) {
+    ctx.fillStyle = active && i === bin(active) ? focus : dim;
+    const height = Math.ceil(((top - 28) * n) / peak);
+    ctx.globalAlpha = active && i === bin(active) ? 1 : 0.56;
+    ctx.fillRect(left + i * step, top - 5 - height, step - 2, height);
   }
-  ctx.globalCompositeOperation = "source-over";
-  const active = points.find((p) => p.r === current);
+  ctx.globalAlpha = 1;
+  for (const edge of [top, bottom]) line(left, edge + 0.5, right, edge + 0.5, grid);
+  for (const horizontal of [true, false]) {
+    const labels = [];
+    const values = [0, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 1, 2, 3, 4, 8, 15, 30, 40, 0.5];
+    for (const v of values.flatMap((n) => n ? [n, -n] : [0])) {
+      const a = Math.floor(horizontal ? x(v) : y(v)) + 0.5;
+      if (a < (horizontal ? left : top + 2) || a > (horizontal ? right : bottom - 2) ||
+          labels.some((p) => Math.abs(p - a) < (horizontal ? 45 : 25))) continue;
+      labels.push(a);
+      const color = v === 0 ? dim : grid;
+      if (!v) ctx.setLineDash([2, 4]);
+      if (horizontal) {
+        line(a, top, a, bottom, color);
+        text(v + "%", Math.min(a, w - 19), h - 11, v ? dim : ink, "center");
+      } else {
+        line(left, a, right, a, color);
+        text(v + "%", left - 8, a + 3, v ? dim : ink, "right");
+      }
+      ctx.setLineDash([]);
+    }
+  }
+  const radius = small ? 2 : 3;
+  for (const { a, b, color } of points)
+    circle(a, b, radius, color === ink ? ground : color, color === ink ? ink : ground);
+
+  const tags = [];
+  function tag(p, selected) {
+    const { a, b, r, pos } = p;
+    const space = Math.max(right - a, a - left) - 17;
+    const label = r.symbol + (selected && space >= 122 ? "  " + pct(pos.move) : "");
+    ctx.font = "bold 11px " + mono;
+    const tw = Math.ceil(ctx.measureText(label).width) + 14;
+    const options = [];
+    for (const side of [1, -1]) {
+      for (const rise of [-32, 10, -11]) {
+        const l = side === 1 ? a + 17 : a - tw - 17, t = b + rise;
+        if (l < left || l + tw > right || t < top || t + 22 > bottom) continue;
+        if (tags.some((s) => l < s.l + s.tw + 4 && l + tw + 4 > s.l && Math.abs(t - s.t) < 26)) continue;
+        const hits = points.filter((q) => q.a > l - 4 && q.a < l + tw + 4 && q.b > t - 4 && q.b < t + 26).length;
+        options.push({ l, t, tw, hits, side });
+      }
+    }
+    const best = options.sort((a, b) => a.hits - b.hits)[0];
+    if (!best || (!selected && best.hits)) {
+      if (selected) {
+        circle(a, b, 8, ground, focus);
+        circle(a, b, 4, focus);
+      }
+      return;
+    }
+    const { l, t, side } = best;
+    tags.push({ ...best, p });
+    const color = selected ? focus : dim;
+    line(a, b, side === 1 ? l : l + tw, t + 11, color);
+    ctx.fillStyle = selected ? focus : ground;
+    ctx.fillRect(l, t, tw, 22);
+    text(label, l + 7, t + 15, selected ? ground : ink, "left", "bold 11px");
+    circle(a, b, selected ? 8 : 5, ground, selected ? focus : p.color);
+    circle(a, b, selected ? 4 : 2.5, selected ? focus : p.color);
+  }
   if (active) {
-    const { a, b, r } = active;
-    ctx.setLineDash([3, 5]);
-    line(a, 14, a, h - 25, "#ffe7a3");
-    line(43, b, w - 12, b, "#ffe7a3");
+    ctx.setLineDash([3, 4]);
+    ctx.globalAlpha = 0.64;
+    line(active.a, top, active.a, bottom, focus);
+    line(left, active.b, right, active.b, focus);
+    ctx.globalAlpha = 1;
     ctx.setLineDash([]);
-    circle(a, b, 16, null, "#ffe5a277");
-    circle(a, b, 9, "#172335", "#ffe5a2");
-    circle(a, b, 4, "#ffe5a2");
-    const left = a > w - 100 ? a - 89 : a + 16,
-      top = b < 45 ? b + 14 : b - 34;
-    ctx.fillStyle = "#ffe5a2";
-    ctx.fillRect(left, top, 70, 23);
-    ctx.fillStyle = "#10172a";
-    ctx.font = "bold 12px monospace";
-    ctx.textAlign = "center";
-    ctx.fillText(r.symbol, left + 35, top + 16);
+    tag(active, true);
   }
+  if (!date && !small) {
+    const extrema = new Set();
+    for (const key of ["a", "b"]) {
+      const ordered = [...points].sort((a, b) => a[key] - b[key]);
+      extrema.add(ordered[0]);
+      extrema.add(ordered.at(-1));
+    }
+    for (const p of extrema) if (p !== active) tag(p, false);
+  }
+  for (const { p, l, t, tw } of tags) p.tag = { l, t, tw };
 }
 function hit(event) {
   const rect = $("map").getBoundingClientRect();
@@ -316,6 +388,9 @@ function hit(event) {
   let best = null,
     dist = 17;
   for (const p of points) {
+    const box = p.tag;
+    if (box && x >= box.l && x <= box.l + box.tw && y >= box.t && y <= box.t + 22)
+      return p;
     const d = Math.hypot(p.a - x, p.b - y);
     if (d < dist) {
       best = p;
@@ -330,10 +405,12 @@ $("map").onpointermove = (e) => {
   tip.hidden = !p;
   if (!p) return;
   tip.textContent =
-    p.r.symbol + " · " + pct(p.pos.move) + " / " + pct(p.pos[p.k]);
+    p.r.symbol + " · 4-session " + pct(p.pos.move) + " · " +
+    { margin: "Margin", vol: "Volatility", gap: "SMA5 gap" }[p.k] + " " + pct(p.pos[p.k]);
+  tip.style.maxWidth = Math.min(270, $("map").clientWidth) + "px";
   tip.style.left =
-    Math.max(0, Math.min(p.a + 12, $("map").clientWidth - 225)) + "px";
-  tip.style.top = Math.max(0, p.b - 51) + "px";
+    Math.max(0, Math.min(p.a + 12, $("map").clientWidth - tip.offsetWidth)) + "px";
+  tip.style.top = Math.max(0, p.b - tip.offsetHeight - 10) + "px";
 };
 $("map").onpointerleave = () => ($("tip").hidden = true);
 $("map").onclick = (e) => {
@@ -649,7 +726,7 @@ function download() {
   const a = el("a");
   a.href = url;
   a.download =
-    "patel-research-universe-atlas-" + edition.asOf.slice(0, 10) + ".csv";
+    "patel-stock-universe-atlas-" + edition.asOf.slice(0, 10) + ".csv";
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
