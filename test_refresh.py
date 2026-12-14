@@ -1,4 +1,6 @@
 import csv
+import subprocess
+from refresh import reference, INDEX
 from unittest.mock import patch
 from newsroom import articles, collect
 import io
@@ -13,6 +15,33 @@ from statistics import mean
 
 
 class DailyTests(unittest.TestCase):
+    def test_revision_http_fallback(self):
+        denied = subprocess.CalledProcessError(22, 'curl')
+        sha = 'a' * 40
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            csv_path = root / 'constituents.csv'
+            csv_path.write_text('Symbol,Security\nTEST,Example\n')
+            with patch('refresh.fetch', side_effect=[denied, csv_path]) as fetch, \
+                    patch('refresh.subprocess.run'), \
+                    patch('refresh.subprocess.check_output', side_effect=[sha+' 1609459200', 'abc', 'abc']):
+                rows, source = reference(INDEX, csv_path.name, root)
+                self.assertEqual(rows['TEST']['Security'], 'Example')
+                self.assertEqual(source['updated'], '2021-01-01T00:00:00Z')
+                self.assertEqual(source['url'], f'https://raw.githubusercontent.com/{INDEX}/{sha}/data/constituents.csv')
+                self.assertEqual(fetch.call_args.args[0], source['url'])
+            with patch('refresh.fetch', side_effect=denied), patch('refresh.subprocess.run'), \
+                    patch('refresh.subprocess.check_output', side_effect=[sha+' 1609459200', 'abc', 'def']):
+                with self.assertRaisesRegex(ValueError, 'differs'):
+                    reference(INDEX, csv_path.name, root)
+            boundary = root / 'constituents.csv.history' / '.git' / 'shallow'
+            boundary.parent.mkdir(parents=True)
+            boundary.write_text(sha+'\n')
+            with patch('refresh.fetch', side_effect=denied), patch('refresh.subprocess.run'), \
+                    patch('refresh.subprocess.check_output', return_value=sha+' 1609459200'):
+                with self.assertRaisesRegex(ValueError, 'Incomplete'):
+                    reference(INDEX, csv_path.name, root)
+
     def test_newsroom(self):
         now = datetime(2026, 12, 13, tzinfo=NY)
         def item(host, day):

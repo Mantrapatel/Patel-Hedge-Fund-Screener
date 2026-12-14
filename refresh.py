@@ -38,14 +38,46 @@ def fetch(url, path, limit=5_000_000):
     return path
 
 
+def git_revision(repo, name, tmp):
+    """Resolve the latest file change when the public REST endpoint fails."""
+    path = tmp / (name + '.history')
+    subprocess.run(['git', 'clone', '--quiet', '--depth=32', '--no-tags', '--no-checkout',
+                    f'https://github.com/{repo}.git', str(path)], check=True, timeout=60,
+                   env={**os.environ, 'GIT_TERMINAL_PROMPT': '0'})
+
+    def git(*args):
+        return subprocess.check_output(['git', '-C', str(path), *args], timeout=10,
+                                       text=True).strip()
+
+    target = 'data/' + name
+    revision = git('log', '-1', '--format=%H %at', 'HEAD', '--', target)
+    require(bool(revision), 'Missing file history')
+    sha, timestamp = revision.split()
+    boundary = path / '.git' / 'shallow'
+    if boundary.exists():
+        require(sha not in boundary.read_text().splitlines(), 'Incomplete file history')
+    require(git('rev-parse', sha + ':' + target) == git('rev-parse', 'HEAD:' + target),
+            'File revision differs from repository head')
+    updated = datetime.fromtimestamp(int(timestamp), timezone.utc).isoformat().replace('+00:00', 'Z')
+    return sha, updated
+
+
 def reference(repo, name, tmp):
-    rev = json.loads(fetch(f'https://api.github.com/repos/{repo}/commits?path=data/{name}&per_page=1',
-                           tmp/(name+'.json')).read_bytes())[0]
-    sha = rev['sha']
+    try:
+        metadata = fetch(f'https://api.github.com/repos/{repo}/commits?path=data/{name}&per_page=1',
+                         tmp/(name+'.json'))
+    except subprocess.CalledProcessError as error:
+        if error.returncode != 22:
+            raise
+        print('Public revision HTTP error, checking Git history for', name)
+        sha, updated = git_revision(repo, name, tmp)
+    else:
+        rev = json.loads(metadata.read_bytes())[0]
+        sha, updated = rev['sha'], rev['commit']['author']['date']
     require(re.fullmatch('[0-9a-f]{40}', sha), 'Invalid upstream revision')
     url = f'https://raw.githubusercontent.com/{repo}/{sha}/data/{name}'
     rows = csv.DictReader(io.StringIO(fetch(url, tmp/name).read_text(encoding='utf-8-sig')))
-    return unique(rows, 'Symbol'), dict(url=url, updated=rev['commit']['author']['date'])
+    return unique(rows, 'Symbol'), dict(url=url, updated=updated)
 
 
 def dataset(slug, license_name, tmp):
