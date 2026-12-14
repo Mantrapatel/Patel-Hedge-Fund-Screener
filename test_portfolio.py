@@ -7,7 +7,7 @@ import sys
 import tempfile
 import unittest
 
-from verify_portfolio import load, verify
+from verify_portfolio import load, verify, peer_metrics
 
 ROOT = Path(__file__).parent
 EXPORT = """
@@ -33,6 +33,17 @@ class PortfolioTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.reports = json.loads(subprocess.check_output(["node", "-e", EXPORT], cwd=ROOT))
+
+    def test_peer_risk(self):
+        peers = [100, 110] + [99] * 7
+        basket = [100, 120] + [96] * 7
+        beta, correlation, tracking = peer_metrics(basket, peers)
+        self.assertAlmostEqual(beta, 2)
+        self.assertAlmostEqual(correlation, 1)
+        self.assertAlmostEqual(tracking, (200/7)**0.5)
+        self.assertEqual(peer_metrics(basket[:8], peers[:8]), [None]*3)
+        self.assertEqual(peer_metrics(basket, [100]*9)[:2], [None, None])
+        self.assertEqual(peer_metrics([100]*9, peers)[:2], [0, None])
 
     def test_replay_both_editions(self):
         for report in self.reports:

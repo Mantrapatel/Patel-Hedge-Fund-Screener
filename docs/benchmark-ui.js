@@ -99,16 +99,17 @@ function renderBenchmark(host, model, rows) {
     const csv = el("a","Download comparison CSV ↓");
     csv.download = "patel-peers-"+dates.at(-1)+".csv";
     const priceSource = rows.find(r=>r.symbol===study.members[0]).source;
-    const csvRows = [["Close date","Basket (100)","Peers (100)","Gap (pp)","Peer group","Peer count","Basket symbols","Initial weights","Price source","Peer symbols"],
+    const csvRows = [["Close date","Basket (100)","Peers (100)","Gap (pp)","Peer group","Peer count","Basket symbols","Initial weights","Price source","Peer symbols","Window beta","Window correlation","Daily tracking error (%)"],
       ...dates.map((d,i)=>[d,path[i],study.path[i],path[i]-study.path[i],peerSector||"All eligible issuers",
-        study.members.length,model.parts.map(p=>p.symbol).join(" "),model.parts.map(p=>p.w).join(" "),priceSource,i === 0 ? study.members.join(" ") : ""])];
+        study.members.length,model.parts.map(p=>p.symbol).join(" "),model.parts.map(p=>p.w).join(" "),priceSource,i === 0 ? study.members.join(" ") : "",
+        ...[study.beta,study.correlation,study.trackingError].map(v=>i === 0 ? v ?? "" : "")])];
     csv.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csvRows.map(row=>row.map(v=>typeof v === "number" ? v : '"'+String(v).replaceAll('"','""')+'"').join(",")).join("\r\n"));
     info.append(el("summary",study.members.length+" peer issuers · Method and constituents"),
       el("p","Both paths start at 100. Peers start equally weighted and drift with prices. Current snapshot membership can introduce survivorship bias. This is a custom comparison, not an index."),
       el("p","Excludes held issuers. Each peer needs all basket dates. Only the first alphabetically eligible ticker per issuer is included. The return gap is basket minus peer return in percentage points."),
       el("p","Beta divides daily return covariance by peer variance. Correlation measures linear co-movement. Daily tracking error is the sample standard deviation of return differences. These statistics need eight returns. Undefined values show a dash."),
       el("p",study.members.join(" · ")));
-    body.append(stats,info,csv,el("small","Basket PDF and JSON exclude this peer study."));
+    body.append(stats,info,csv,el("small","Save the basket and source snapshot with this CSV to verify the comparison in Python. Window statistics appear on the first row."));
   }
   select.onchange = drawComparison;
   drawComparison();

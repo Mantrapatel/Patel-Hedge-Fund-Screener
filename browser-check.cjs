@@ -102,6 +102,13 @@ const fs = require("fs");
       const [download] = await Promise.all([p.waitForEvent("download"), click(selector)]);
       return download.path();
     }
+    const runPeerCheck = async (csvPath, basketPath, snapshotPath) =>
+      require("node:child_process").execFileSync("python3",
+        ["-B", "verify_portfolio.py", basketPath, snapshotPath, csvPath], {encoding:"utf8", stdio:"pipe"});
+    const equalBasket = await saveReport("#savePortfolio");
+    const equalSnapshot = await saveReport("#saveSnapshot");
+    assert.match(await runPeerCheck(await studyFile.path(), equalBasket, equalSnapshot),
+      /Comparison verified for Information Technology/);
     await p.locator("#basket input").first().fill("26");
     await p.evaluate(() => {
       window.print = () => document.querySelector("#portfolio-print").dataset.printed = "yes";
@@ -118,6 +125,9 @@ const fs = require("fs");
     assert.equal(await printed.count(), 0);
     const reportPath = await saveReport("#savePortfolio");
     const snapPath = await saveReport("#saveSnapshot");
+    await assert.rejects(runPeerCheck(await studyFile.path(), reportPath, snapPath), /weights/);
+    const allPeers = await saveReport(".benchmark a");
+    assert.match(await runPeerCheck(allPeers, reportPath, snapPath), /Comparison verified for All eligible issuers/);
     const portfolioFile = JSON.parse(fs.readFileSync(reportPath, "utf8"));
     assert.deepEqual(portfolioFile.holdings.map(h => h.weight), [26,50]);
     const verifyCommand = require("node:child_process").execFileSync;

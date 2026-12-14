@@ -26,6 +26,8 @@ Run the following with Python 3.9 or newer, substituting the downloaded filename
 
 ```sh
 python3 -B verify_portfolio.py basket.json snapshot.json
+# Optional daily comparison with the same weights and snapshot
+python3 -B verify_portfolio.py basket.json snapshot.json comparison.csv
 ```
 
 Omit the second path to check against the corresponding daily or archived snapshot in this checkout. The verifier independently recalculates the price path, drawdown episodes, returns, volatility, attribution and pairwise correlations. Calculated values allow small floating-point differences. Identity, dates and prices must match. Use an independently trusted snapshot for validation. Anyone can edit both files, and proportional changes to all input weights leave the same portfolio. No digital signature or provider certification is implied.
@@ -119,3 +121,8 @@ Select a ticker and open Strategy Lab. Use the archived closes or import a CSV w
 The rule observes the trailing average at one close and trades at the next available close. Differences within 1e-12 of the larger absolute price are treated as ties. Both paths end in cash and incur the specified cost on each order. No extra dividend cash flows, interest or taxes are added. The chart and ledger expose interval timing and exposure. Selecting a recent segment after observing the full history can introduce bias.
 
 Download the experiment JSON and run `python3 verify_experiment.py path/to/experiment.json`. This independent Decimal implementation maintains cash and shares, checks each order, calculates drawdown and reconciles summary metrics. Archive exports are checked against the repository snapshot. For local imports the JSON alone verifies arithmetic only. Run `python3 verify_experiment.py experiment.json original.csv` to also compare the ticker, dates and closes with your original CSV. New CSV exports include a SHA-256 digest of the original bytes. Even a line-ending change will fail the byte check. Legacy exports can compare rows only. A file match cannot establish that the provider is reliable or that the prices are genuine. The export contains the input prices, so check redistribution rights before sharing it.
+
+
+### Peer comparison replay
+
+Download the comparison CSV, basket JSON and matching source snapshot from Compare. Python independently reconstructs the selected cohort, held issuer exclusions, initial weights, both paths and their gap. New CSV exports store full-window beta, correlation and daily sample tracking error on the first row only. Blank metrics indicate insufficient observations or undefined values. The CSV selects the peer group. Check the printed group against your intent and use a trusted snapshot. Earlier ten-column files lack risk statistics and require a new export.

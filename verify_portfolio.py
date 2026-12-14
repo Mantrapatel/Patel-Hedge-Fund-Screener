@@ -1,4 +1,5 @@
 """Replay an exported buy-and-hold basket against a separately trusted snapshot."""
+import csv
 import json
 import math
 import statistics
@@ -125,7 +126,81 @@ def replay(holdings):
                 change=path[-1] - 100, risk=risk_matrix(parts, path, daily, volatility))
 
 
-def verify(report, trusted=None):
+def peer_metrics(basket, peers):
+    """Full-window risk in daily percentage points, using sample dispersion."""
+    if len(peers) < 9:
+        return [None] * 3
+    def returns(path):
+        return [100 * (y / x - 1) for x, y in zip(path, path[1:])]
+    a, b = returns(basket), returns(peers)
+    variance = statistics.variance(b)
+    beta = correlation = None
+    if variance * (len(b) - 1) > 1e-20:
+        covariance = math.fsum(x*y for x, y in zip(centered(a), centered(b))) / (len(b)-1)
+        beta = covariance / variance
+        if statistics.variance(a) * (len(a)-1) > 1e-20:
+            correlation = covariance / (statistics.stdev(a) * statistics.stdev(b))
+    return [beta, correlation, statistics.stdev(x-y for x, y in zip(a, b))]
+
+
+def verify_peers(filename, snapshot, model):
+    header = ["Close date", "Basket (100)", "Peers (100)", "Gap (pp)", "Peer group",
+              "Peer count", "Basket symbols", "Initial weights", "Price source", "Peer symbols",
+              "Window beta", "Window correlation", "Daily tracking error (%)"]
+    dates = model["dates"]
+    with open(filename, encoding="utf-8", newline="") as stream:
+        reader = csv.reader(stream, strict=True)
+        require(next(reader, None) == header, "Unexpected comparison format")
+        lines = []
+        for line in reader:
+            require(len(line) == len(header) and len(lines) < len(dates), "Invalid comparison shape")
+            lines.append(line)
+    require(len(lines) == len(dates), "Incomplete comparison")
+    group = lines[0][4]
+    source = snapshot["sources"]["prices"]["url"]
+    rows = {row["symbol"]: row for row in snapshot["rows"]}
+    require(len(rows) == len(snapshot["rows"]) and source, "Ambiguous snapshot")
+    symbols = [p["symbol"] for p in model["parts"]]
+    weights = [p["w"] for p in model["parts"]]
+
+    def issuer(row):
+        key = str(row.get("issuer"))
+        return int(key) if key.isascii() and key.isdecimal() else 0
+
+    used = {issuer(rows[s]) for s in symbols}
+    require(0 not in used and all(rows[s]["source"] == source for s in symbols),
+            "Missing issuer or conflicting basket source")
+    members = []
+    paths = []
+    for symbol, row in sorted(rows.items()):
+        key = issuer(row)
+        if not key or key in used or not row.get("source"):
+            continue
+        if group != "All eligible issuers" and group != row.get("sector"):
+            continue
+        bars = (row.get("bars") or [])[-len(dates):]
+        if [d for d, _ in bars] != dates or not all(
+                type(v) in (int, float) and math.isfinite(v) and v > 0 for _, v in bars):
+            continue
+        require(row["source"] == source, "Conflicting peer source")
+        used.add(key)
+        members.append(symbol)
+        paths.append([100 * price / bars[0][1] for _, price in bars])
+    require(len(members) >= 5, "Insufficient eligible peers")
+    peers = [statistics.fmean(column) for column in zip(*paths)]
+    risk = peer_metrics(model["path"], peers)
+    for i, line in enumerate(lines):
+        require(line[0] == dates[i] and line[4:7] == [group, str(len(members)), " ".join(symbols)]
+                and line[8] == source and line[9] == (" ".join(members) if i == 0 else ""),
+                "Comparison date, membership or source differs")
+        compare([finite(w) for w in line[7].split(" ")], weights, "weights")
+        value = model["path"][i]
+        compare([finite(v) for v in line[1:4]], [value, peers[i], value-peers[i]], "paths")
+        compare([finite(v) if v else None for v in line[10:]], risk if not i else [None]*3, "risk")
+    return group
+
+
+def verify(report, trusted=None, comparison=None):
     require(type(report) is dict and set(report) == {"schema", "asOf", "edition", "holdings", "model"}
             and report["schema"] == "psu-portfolio-v1", "Invalid portfolio schema")
     edition = report["edition"]
@@ -161,13 +236,19 @@ def verify(report, trusted=None):
             previous = parsed
         if edition == "daily":
             require(h["bars"] and h["bars"][-1][0] == report["asOf"], "Stale price window")
-    compare(report["model"], replay(holdings))
+    model = replay(holdings)
+    compare(report["model"], model)
+    if comparison is not None:
+        require(edition == "daily", "Peer comparisons require the daily edition")
+        return verify_peers(comparison, snapshot, model)
 
 
 if __name__ == "__main__":
     try:
-        require(len(sys.argv) in (2, 3), "Usage: verify_portfolio.py report.json [trusted-snapshot.json]")
-        verify(load(sys.argv[1]), *sys.argv[2:])
-    except (ValueError, TypeError, KeyError, IndexError, OSError, ArithmeticError, RecursionError) as error:
+        require(len(sys.argv) in (2, 3, 4), "Usage: verify_portfolio.py report.json [trusted-snapshot.json [comparison.csv]]")
+        group = verify(load(sys.argv[1]), *sys.argv[2:])
+    except (csv.Error, ValueError, TypeError, KeyError, IndexError, OSError, ArithmeticError, RecursionError) as error:
         sys.exit(f"Portfolio rejected: {error}")
     print("Portfolio verified")
+    if group:
+        print("Comparison verified for", group)
