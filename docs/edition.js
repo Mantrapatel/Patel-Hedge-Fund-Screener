@@ -42,6 +42,28 @@ function verifyRoom(r) {
   }
 }
 
+// Compare the provider release instant with the regular New York close.
+// The 16:00 cutoff is intentionally conservative on shortened sessions.
+function releaseClock(instant) {
+  const fields = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York", hourCycle: "h23",
+    year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit",
+  }).formatToParts(instant);
+  const {year, month, day, hour, minute} = Object.fromEntries(fields.map(f => [f.type, f.value]));
+  return year + "-" + month + "-" + day + " " + hour + ":" + minute;
+}
+
+function verifyPriceTime(day, updated, now = Date.now()) {
+  const release = Date.parse(updated);
+  const date = new Date(day + "T00:00:00Z");
+  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(updated) ||
+      !Number.isFinite(release) || release > now ||
+      new Date(release).toISOString().slice(0,19) !== updated.slice(0,19) ||
+      date.toISOString().slice(0,10) !== day || [0,6].includes(date.getUTCDay()) ||
+      releaseClock(release) < day + " 16:00")
+    throw Error("Price publication does not support this close");
+}
+
 function verifyEdition(snapshot) {
   const list = snapshot.rows;
   if (
@@ -77,6 +99,7 @@ function verifyEdition(snapshot) {
     )
   )
     throw Error("Missing price provenance");
+  verifyPriceTime(day, snapshot.sources.prices.updated);
   let count = 0;
   for (const r of list) {
     if (!Array.isArray(r.filings) || !/^\d+$/.test(r.issuer) || r.news.length)
@@ -159,6 +182,9 @@ function showEdition(snapshot) {
         " priced · Sources",
     ),
   );
+  const publication = releaseClock(Date.parse(sources.prices.updated));
+  info.append(el("p", "Prices through " + asOf + " · File published " + publication +
+    " ET. The file date can advance before a new close is available.", "price-clock"));
   const links = {
     prices: "Prices · darkmatternet",
     finance: "Annual filings · DataHub",

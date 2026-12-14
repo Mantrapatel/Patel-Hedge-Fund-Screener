@@ -119,17 +119,25 @@ class DailyTests(unittest.TestCase):
     def test_prices(self):
         now=datetime(2026,12,11,15,tzinfo=NY)
         with tempfile.TemporaryDirectory() as tmp:
-            def parse(days):
+            def parse(days, published="2026-12-11T19:00:00Z"):
                 path=Path(tmp)/'data.zip'
                 with zipfile.ZipFile(path,'w') as z:
                     z.writestr('sp500_companies.csv','symbol,company\nTEST,Example')
                     z.writestr('sp500_stocks.csv','date,open,high,low,close,volume,symbol\n'+
                                '\n'.join('2026-12-'+day+',10,11,8,9,100,TEST' for day in days))
-                return prices(path,now)[1]
+                return prices(path,now,published)[1]
             self.assertEqual(list(parse(['10','11'])['TEST']),['2026-12-10'])
             for days in [['10','10'],['14'],['06']]:
                 with self.assertRaises(ValueError):
                     parse(days)
+
+            now = datetime(2026,12,14,18,tzinfo=NY)
+            self.assertEqual(list(parse(["10","11"],"2026-12-11T20:59:59.99Z")["TEST"]), ["2026-12-10"])
+            self.assertIn("2026-12-11",parse(["11"],"2026-12-11T21:00:00Z")["TEST"])
+            self.assertNotIn("2026-12-14",parse(["14"],"2026-12-14T18:54:18.89Z")["TEST"])
+            for release in ["2026-12-11T21:00:00", "2026-12-15T00:00:00Z", "2026-12-10T23:00:00Z"]:
+                with self.assertRaises(ValueError):
+                    parse(["11"], release)
 
     def test_wrong_filing(self):
         with tempfile.TemporaryDirectory() as tmp:

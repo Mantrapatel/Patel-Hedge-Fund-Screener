@@ -58,6 +58,9 @@ const fs = require("fs");
     await p.click("#edition summary");
     const history = p.locator('#edition a[href$="/actions/workflows/daily-market.yml"]');
     assert.ok(await history.isVisible());
+    const clockText = await p.innerText("#edition .price-clock");
+    assert.ok(clockText.includes("Prices through " + edition.asOf));
+    assert.match(clockText, /File published .* [0-9]{2}:[0-9]{2} ET/);
     assert.equal(await history.getAttribute("href"),
       "https://github.com/Mantrapatel/Patel-Stock-Universe/actions/workflows/daily-market.yml");
     assert.match(await p.innerText("#edition"), /22:43 UTC.*same close/);
@@ -385,6 +388,14 @@ const fs = require("fs");
       assert.equal(await p.locator(".newsroom a").count(), 0);
     }
     await p.reload();
+    await p.waitForSelector("#detail h2");
+    const premature = structuredClone(edition);
+    premature.sources.prices.updated = edition.asOf + "T19:59:59Z";
+    await p.route("**/daily.json", r => r.fulfill({json: premature}), {times: 1});
+    await p.reload();
+    await p.waitForSelector("#notice button");
+    assert.equal(await p.locator("#app").isVisible(), false);
+    await click("#notice button");
     await p.waitForSelector("#detail h2");
     const posted = companies.filter((r) => r.room);
     if (posted.length) {

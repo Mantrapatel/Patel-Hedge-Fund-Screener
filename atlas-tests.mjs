@@ -160,3 +160,20 @@ test("Drawdown attribution matches exhaustive peak/trough search on the public s
     }
   }
 });
+
+test("Price release must cover the regular close in New York across DST", () => {
+  const scope = {location: {search: ""}, URLSearchParams};
+  vm.runInNewContext(fs.readFileSync("docs/edition.js", "utf8"), scope);
+  const check = (day, instant) => scope.verifyPriceTime(day, instant, Date.parse("2026-12-15T00:00:00Z"));
+  for (const [day, before, close] of [
+    ["2026-12-11", "20:59:59.99", "21:00:00"],
+    ["2026-07-08", "19:59:59", "20:00:00"],
+  ]) {
+    assert.throws(() => check(day, day+"T"+before+"Z"), /publication/);
+    check(day, day+"T"+close+"Z");
+  }
+  check("2026-12-11", "2026-12-14T18:54:18.89Z");
+  for (const bad of ["2026-12-16T18:00:00Z", "2026-12-11T21:00:00", "2026-11-31T20:00:00Z"])
+    assert.throws(() => check("2026-11-25", bad));
+  assert.throws(() => check("2026-12-12", "2026-12-14T18:54:18Z"));
+});

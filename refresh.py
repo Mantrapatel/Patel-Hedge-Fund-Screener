@@ -104,7 +104,15 @@ def unique(rows, key):
     return result
 
 
-def prices(path, now):
+def prices(path, now, published):
+    # A later download cannot turn an intraday observation into a closing price.
+    require(isinstance(published, str) and re.fullmatch(
+        r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z", published),
+        "Invalid price release time")
+    release = datetime.strptime(published, "%Y-%m-%dT%H:%M:%S" +
+                                (".%f" if "." in published else "") + "Z").replace(tzinfo=timezone.utc)
+    require(release.tzinfo is not None and release <= now, "Invalid price release time")
+    release = release.astimezone(NY)
     first = (now.date()-timedelta(days=140)).isoformat().encode()
     result = defaultdict(dict)
     with zipfile.ZipFile(path) as z:
@@ -119,6 +127,9 @@ def prices(path, now):
                 day,op,hi,lo,cl,volume,symbol = line.decode().strip().split(',')
                 d = date.fromisoformat(day)
                 require(d <= now.date() and d.weekday()<5, 'Unexpected market date')
+                require(d <= release.date(), "Market date after price release")
+                if d == release.date() and release.hour < 16:
+                    continue
                 if d == now.date() and now.hour < 17:
                     continue
                 key = symbol.replace('-', '.')
@@ -212,7 +223,7 @@ def refresh():
         universe,sources['universe']=reference(INDEX,'constituents.csv',tmp)
         facts,sources['finance']=reference(FINANCE,'constituents-financials.csv',tmp)
         path,sources['prices']=dataset(PRICES,'CC0: Public Domain',tmp)
-        companies,histories=prices(path,now)
+        companies,histories=prices(path,now,sources['prices']['updated'])
         events={}
         try:
             f,info=dataset(FILINGS,'CC BY-SA 4.0',tmp)
