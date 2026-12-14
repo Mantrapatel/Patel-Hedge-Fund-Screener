@@ -27,8 +27,15 @@ def articles(raw, locations, now):
     if b'<!DOCTYPE' in raw.upper() or b'\0' in raw:
         raise ValueError('Unsupported XML')
     root = ET.fromstring(raw)
+    if root.tag == 'rss' and root.find('channel') is not None:
+        items = root.findall('./channel/item')
+    elif root.tag == '{http://www.w3.org/2005/Atom}feed':
+        items = root.findall('{*}entry')
+    else:
+        raise ValueError('Unexpected feed format')
     found = {}
-    for item in root.findall('./channel/item') + root.findall('{*}entry'):
+    valid = False
+    for item in items:
         try:
             if item.tag == 'item':
                 url = item.findtext('link')
@@ -37,22 +44,31 @@ def articles(raw, locations, now):
                 url = next((e.get('href') for e in item.findall('{*}link')
                             if e.get('rel', 'alternate') == 'alternate'), None)
                 stamp = datetime.fromisoformat((item.findtext('{*}updated') or '').replace('Z', '+00:00'))
-            if not url or stamp.tzinfo is None or not now-timedelta(days=14) <= stamp <= now:
+            if not url or stamp.tzinfo is None or stamp > now:
                 continue
             parts = urlsplit(url)
             if parts.scheme != 'https' or not any((parts.netloc+parts.path).startswith(p) for p in locations):
                 continue
             if not re.fullmatch(r'/[a-zA-Z0-9_/-]{1,350}', parts.path):
                 continue
+            valid = True
+            if stamp < now - timedelta(days=14):
+                continue
             canon = 'https://' + parts.netloc + parts.path
             at = stamp.astimezone(timezone.utc).isoformat()
             found[canon] = max(found.get(canon, ''), at)
         except (TypeError, ValueError, OverflowError):
             continue
+    if items and not valid:
+        raise ValueError('No verifiable entries')
     return [dict(url=u, at=found[u]) for u in sorted(found, key=found.get, reverse=True)[:3]]
 
 
 def collect(rows, now):
+    day = now.astimezone(timezone.utc).date().isoformat()
+    for row in rows:
+        row.pop('room', None)
+        row.pop('roomCheck', None)
     for cik, (symbols, feed, locations) in FEEDS.items():
         targets = [r for r in rows if str(r['issuer']) == cik and r['symbol'] in symbols]
         if not targets:
@@ -61,9 +77,11 @@ def collect(rows, now):
             raw = subprocess.check_output(['curl', '-fsS', '--proto', '=https', '--max-time', '10',
                                            '--max-filesize', '3000000', feed])
             posts = articles(raw, locations, now)
+            state = 'available' if posts else 'empty'
         except (subprocess.CalledProcessError, ET.ParseError, ValueError, OSError):
             print('Optional newsroom unavailable', cik)
-            continue
-        if posts:
-            for row in targets:
+            posts, state = [], 'unavailable'
+        for row in targets:
+            row['roomCheck'] = dict(day=day, state=state)
+            if posts:
                 row['room'] = dict(feed=feed, posts=posts)

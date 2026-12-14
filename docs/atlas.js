@@ -451,6 +451,7 @@ function detail() {
     );
   renderPeers(d, r);
   if (!archived) {
+    const checked = r.roomCheck ? "Checked " + r.roomCheck.day + " UTC" : "";
     if (r.room) {
       const publisher = publishers[r.issuer][1];
       const section = el("section", null, "newsroom");
@@ -458,6 +459,7 @@ function detail() {
         el("h3", publisher + " posts"),
         el("small", "Company source · Dates from feed (UTC) · Labels from URLs"),
       );
+      if (checked) section.append(el("p", checked + " · Up to 3 posts from the preceding 14 days"));
       for (const post of r.room.posts) {
         const item = el("div", null, "story");
         const slug = post.url.split("/").filter(Boolean).at(-1);
@@ -466,6 +468,18 @@ function detail() {
       }
       section.append(link(publisher + " source feed", r.room.feed));
       d.append(section);
+    } else if (r.roomCheck) {
+      const [, publisher, feed] = publishers[r.issuer];
+      d.append(
+        el("h3", publisher + " posts"),
+        el("p", r.roomCheck.state === "empty"
+          ? "No matching posts in the preceding 14 days."
+          : "Feed unavailable. Recent activity is unknown.", "feed-status"),
+        el("small", checked),
+        link(publisher + " source feed", "https://" + feed),
+      );
+    } else {
+      d.append(el("p", "Company posts are outside this snapshot’s coverage for " + r.symbol + ".", "feed-status"));
     }
     d.append(el("h3", "SEC activity"));
     if (!r.filings.length)

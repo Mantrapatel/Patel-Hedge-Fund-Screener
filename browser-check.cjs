@@ -274,6 +274,28 @@ const fs = require("fs");
         ),
       );
     }
+    const partial = structuredClone(edition);
+    for (const [symbol, state] of [["AAPL", "empty"], ["MSFT", "unavailable"]]) {
+      const row = partial.rows.find((r) => r.symbol === symbol);
+      delete row.room;
+      row.roomCheck = { day: edition.asOf, state };
+    }
+    await p.route("**/daily.json", (r) => r.fulfill({ json: partial }), { times: 1 });
+    await p.reload();
+    await p.waitForSelector("#detail h2");
+    for (const [symbol, expected] of [
+      ["AAPL", /No matching posts/],
+      ["MSFT", /Feed unavailable/],
+      ["AVGO", /coverage for AVGO/],
+    ]) {
+      await p.fill("#query", symbol);
+      assert.equal(await title(), symbol);
+      assert.match(await p.innerText("#detail .feed-status"), expected);
+      assert.match(await p.innerText("#detail"), /SEC activity/);
+      assert.equal(await p.locator(".newsroom a").count(), 0);
+    }
+    await p.reload();
+    await p.waitForSelector("#detail h2");
     const posted = companies.filter((r) => r.room);
     if (posted.length) {
       await p.selectOption("#news", "posts");

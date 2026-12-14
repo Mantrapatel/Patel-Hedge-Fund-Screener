@@ -34,6 +34,23 @@ class DailyTests(unittest.TestCase):
         self.assertNotIn('room',rows[1])
         self.assertNotIn('room',rows[2])
 
+    def test_feed_status(self):
+        now = datetime(2026, 12, 13, tzinfo=NY)
+        row = dict(issuer='320193', symbol='AAPL', room={'posts': ['old']})
+        for result, expected in [
+            (OSError('429'), 'unavailable'),
+            (b'<html/>', 'unavailable'),
+            (b'<rss><channel><item/></channel></rss>', 'unavailable'),
+            (b'<rss><channel/></rss>', 'empty'),
+        ]:
+            with self.subTest(result=result), patch('newsroom.subprocess.check_output', side_effect=[result]):
+                collect([row], now)
+                self.assertEqual(row['roomCheck'], dict(day='2026-12-13', state=expected))
+                self.assertNotIn('room', row)
+        row['symbol'] = 'TEST'
+        collect([row], now)
+        self.assertNotIn('roomCheck', row)
+
     def test_release(self):
         snap = json.loads(TARGET.read_text())
         rows = snap['rows']

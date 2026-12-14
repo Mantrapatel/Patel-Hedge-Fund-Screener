@@ -11,7 +11,18 @@ const publishers = {
 
 function verifyRoom(r) {
   const [symbols, , feed, ...hosts] = publishers[r.issuer] || [];
-  if (!symbols?.split(" ").includes(r.symbol) ||
+  if (!symbols?.split(" ").includes(r.symbol)) throw Error("Unknown issuer");
+  if (r.roomCheck) {
+    const { day, state } = r.roomCheck;
+    const checked = Date.parse(day + "T00:00:00Z");
+    if (!Number.isFinite(checked) || checked > Date.now() ||
+        new Date(checked).toISOString().slice(0, 10) !== day ||
+        !["available", "empty", "unavailable"].includes(state) ||
+        (state === "available") !== !!r.room)
+      throw Error("Invalid feed status");
+  }
+  if (!r.room) return;
+  if (
       r.room.feed !== "https://" + feed ||
       !Array.isArray(r.room.posts) || !r.room.posts.length || r.room.posts.length > 3)
     throw Error("Unknown publisher");
@@ -62,7 +73,7 @@ function verifyEdition(snapshot) {
   for (const r of list) {
     if (!Array.isArray(r.filings) || !/^\d+$/.test(r.issuer) || r.news.length)
       throw Error("Unverified daily source");
-    if (r.room) verifyRoom(r);
+    if (r.room || r.roomCheck) verifyRoom(r);
     for (const filing of r.filings) {
       const match = /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/(\d+)\/(\d{18})\/(\d{10}-\d{2}-\d{6})-index\.htm$/.exec(filing.url);
       if (
