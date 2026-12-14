@@ -119,7 +119,8 @@ function select(r, focus = true) {
     $("detail").scrollIntoView({ block: "start" });
 }
 function update() {
-  rows = data.filter(matches);
+  const target = data.find(r => r.symbol === $("query").value.trim().toUpperCase());
+  rows = screenDesk.filter((target ? [target] : data).filter(matches));
   order();
   page = 0;
   const exact = rows.find(
@@ -424,7 +425,9 @@ function detail() {
   if (!r) {
     d.append(
       el("h2", "No selection"),
-      el("p", "Change a filter to explore another company."),
+      el("p", data.some(item => item.symbol === $("query").value.trim().toUpperCase())
+        ? $("query").value.trim().toUpperCase() + " is excluded by the active filters."
+        : "Change a filter to explore another company."),
     );
     return;
   }
@@ -743,7 +746,7 @@ $("reset").onclick = () => {
   direction = 1;
   $("axis").value = "margin";
   $("latest").click();
-  update();
+  screenDesk.reset();
 };
 $("saved").onclick = () => {
   savedOnly = !savedOnly;
@@ -787,6 +790,7 @@ async function start() {
     current = data.find((r) => r.symbol === "AVGO");
     $("app").hidden = false;
     note.hidden = true;
+    screenDesk.init();
     initReplay();
     update();
   } catch {

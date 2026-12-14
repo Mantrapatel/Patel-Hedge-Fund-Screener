@@ -216,6 +216,49 @@ const fs = require("fs");
       console.log(id, await p.textContent("#coverage"));
       if (id !== "axis") await click("#reset");
     }
+    await click("#screenDesk summary");
+    await click("#addRule");
+    assert.match(await p.innerText("#screenCount"), /withheld/);
+    await p.fill(".ruleValue input", String((security("ALL").margin ?? 0)+1));
+    await p.fill("#query","ALL");
+    assert.equal(await title(),"No selection");
+    assert.match(await p.innerText("#detail"), /ALL is excluded/);
+    await p.fill(".ruleValue input", "15.5");
+    await p.fill("#query","");
+    await click("#addRule");
+    const second = p.locator(".ruleRow").nth(1);
+    await second.locator("select").first().selectOption("vol");
+    await second.locator("select").last().selectOption("max");
+    await second.locator("input").fill("2");
+    const expected = companies.filter(r => Number.isFinite(r.margin) && r.margin >= 15.5 &&
+      Number.isFinite(r.vol) && r.vol <= 2).map(r=>r.symbol).sort();
+    assert.ok(expected.length);
+    assert.equal(await p.innerText("#screenCount"), "2 rules · "+expected.length+" of "+companies.length+" match");
+    await click("#listNav");
+    const [screenCsv] = await Promise.all([p.waitForEvent("download"), click("#export")]);
+    const symbols = fs.readFileSync(await screenCsv.path(),"utf8").split(/\r?\n/).slice(1)
+      .map(line => line.split(",")[0].replaceAll('"',"")).sort();
+    assert.deepEqual(symbols, expected);
+    await p.fill("#screenName","Quality test");
+    await click("#saveScreen");
+    assert.match(await p.innerText("#screenStatus"), /Saved/);
+    await click("#reset");
+    await p.reload();
+    await p.waitForSelector("#detail h2");
+    if (!(await p.locator("#screenDesk").evaluate(d=>d.open))) await click("#screenDesk summary");
+    await p.selectOption("#screenList","Quality test");
+    await click("#loadScreen");
+    assert.equal(await p.innerText("#screenCount"), "2 rules · "+expected.length+" of "+companies.length+" match");
+    assert.ok(expected.includes(await title()));
+    for (const width of [320,390,1440]) {
+      await p.setViewportSize({width,height:900});
+      assert.ok(await p.locator("#screenDesk").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+      if (!process.argv[2]) await p.locator("#screenDesk").screenshot({path:"/tmp/psu110-"+width+".png"});
+    }
+    await click("#clearRules");
+    assert.equal(await p.locator(".ruleRow").count(),0);
+    await click("#screenDesk summary");
+    await click("#reset");
     await p.fill("#query", "XXXXX");
     assert.equal(await p.locator("#detail h2").innerText(), "No selection");
     await click("#reset");
@@ -457,6 +500,7 @@ const fs = require("fs");
     await p.waitForSelector("#detail h2");
     assert.match(await p.innerText("#edition"), /Oct 5/);
     assert.equal(await history.count(), 0);
+    assert.equal(await p.locator("#screenList option").count(),1);
     assert.match(await p.innerText("#detail"), /Headline tone/);
     assert.deepEqual(errors, []);
     console.log("PASS");

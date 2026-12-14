@@ -128,3 +128,9 @@ Download the experiment JSON and run `python3 verify_experiment.py path/to/exper
 ### Peer comparison replay
 
 Download the comparison CSV, basket JSON and matching source snapshot from Compare. Python independently reconstructs the selected cohort, held issuer exclusions, initial weights, both paths and their gap. New CSV exports store full-window beta, correlation and daily sample tracking error on the first row only. Blank metrics indicate insufficient observations or undefined values. The CSV selects the peer group. Check the printed group against your intent and use a trusted snapshot. Earlier ten-column files lack risk statistics and require a new export.
+
+### Factor screen
+
+Combine up to eight numeric conditions with the existing search, sector, fundamentals, trend and coverage filters. Thresholds use unrounded values. Cash flow, net income, assets and revenue use billions of USD. Percent thresholds use percentage points, so enter 15 for 15%. Missing inputs never qualify. Repeating the same metric with lower and upper bounds creates a range.
+
+Each step counts survivors and missing observations among the remaining rows. Exact ticker searches take priority over partial name matches. The same selection drives Atlas, the table and its CSV. Pinned portfolio members remain independent. A saved screen stores criteria and table sort in browser storage, separately for daily and archived data. Reapplying it recalculates membership on the loaded snapshot. Keep the CSV for a record of prior results.
