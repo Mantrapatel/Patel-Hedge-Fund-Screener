@@ -56,10 +56,10 @@ class DailyTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             path=Path(tmp)/'data.zip'
             with zipfile.ZipFile(path,'w') as z:
-                z.writestr('sec_catalyst_latest.csv','ticker,updated_utc,link\nTEST,2026-12-11T13:00:00Z,https://www.sec.gov/Archives/edgar/data/123/000000012326000001/0000000123-26-000001-index.htm')
+                z.writestr('sec_catalyst_latest.csv','ticker,form,updated_utc,link\nTEST,8-K/A,2026-12-11T13:00:00Z,https://www.sec.gov/Archives/edgar/data/123/000000012326000001/0000000123-26-000001-index.htm')
             day=datetime(2026,12,12).date()
             self.assertFalse(filing_links(path,{'TEST':{'CIK':'124'}},day))
-            self.assertTrue(filing_links(path,{'TEST':{'CIK':'123'}},day))
+            self.assertEqual(filing_links(path,{'TEST':{'CIK':'123'}},day)['TEST'][0]['form'], '8-K/A')
             self.assertFalse(filing_links(path,{'TEST':{'CIK':'123'}},day+timedelta(days=8)))
 
     def test_market_window(self):

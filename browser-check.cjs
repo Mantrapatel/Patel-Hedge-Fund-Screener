@@ -274,6 +274,27 @@ const fs = require("fs");
         ),
       );
     }
+    const filed = companies.find((r) => r.filings.length && r.symbol.length >= 3);
+    if (filed) {
+      const other = companies.find((r) => !r.filings.length && r.issuer !== filed.issuer && r.symbol.length >= 4);
+      await p.fill("#query", filed.symbol);
+      assert.equal(await title(), filed.symbol);
+      const stories = p.locator("#detail .story");
+      assert.equal(await stories.count(), filed.filings.length);
+      for (const [i, item] of filed.filings.entries()) {
+        assert.equal(await stories.nth(i).locator("a").getAttribute("href"), item.url);
+        if (item.form) assert((await stories.nth(i).innerText()).includes(item.form));
+      }
+      await p.fill("#query", other.symbol);
+      assert.equal(await title(), other.symbol);
+      assert.equal(await stories.count(), 0);
+      const bad = structuredClone(edition);
+      bad.rows.find((r) => r.symbol === other.symbol).filings = filed.filings;
+      await p.route("**/daily.json", (r) => r.fulfill({ json: bad }), { times: 1 });
+      await p.reload();
+      await p.waitForSelector("#notice button");
+      assert.equal(await stories.count(), 0);
+    }
     await p.route(
       "**/daily.json",
       (r) => r.fulfill({ status: 503, body: "unavailable" }),

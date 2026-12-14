@@ -464,7 +464,8 @@ function detail() {
     for (const filing of r.filings) {
       const story = el("div", null, "story");
       story.append(
-        el("small", "Feed updated " + filing.at + " · CIK " + r.issuer),
+        el("small", (filing.form ? "Form " + filing.form + " · " : "") +
+          "Feed updated " + filing.at + " · CIK " + r.issuer),
         link(
           "Open filing " +
             filing.url.split("/").at(-1).replace("-index.htm", ""),

@@ -117,7 +117,11 @@ def filing_links(path, universe, today):
                 day = datetime.fromisoformat(row['updated_utc'].replace('Z','+00:00')).astimezone(NY).date()
                 if 0 <= (today-day).days <= 7:
                     seen.add(link)
-                    result[ticker].append(dict(at=day.isoformat(),url=link))
+                    item = dict(at=day.isoformat(),url=link)
+                    form = (row.get('form') or '').strip()
+                    if re.fullmatch(r'[A-Z0-9][A-Z0-9 /-]{0,23}', form):
+                        item['form'] = form
+                    result[ticker].append(item)
     return result
 
 
