@@ -53,6 +53,48 @@ function validRule(rule) {
     (!rule.key.endsWith("Rank") || (Number(rule.value) >= 0 && Number(rule.value) <= 100));
 }
 
+function ruleValue(row, rule) {
+  const raw = screenValue(row, rule.key);
+  return Number.isFinite(raw) ? raw / (screenFactors.get(rule.key)[2] || 1) : null;
+}
+
+function passes(value, rule) {
+  return value !== null && screenOperators.get(rule.op)[1](value, Number(rule.value));
+}
+
+// Keep ordered pass counts distinct from the effect of relaxing a single constraint.
+function auditScreen(base, rules) {
+  if (!rules.length || !rules.every(validRule)) return null;
+  const groups = rules.map(rule => ({rule, misses: [], missing: []}));
+  let matched = 0, multiple = 0;
+  for (const row of base) {
+    const failed = [];
+    for (const group of groups) {
+      const value = ruleValue(row,group.rule);
+      if (!passes(value,group.rule)) failed.push({group,value});
+      if (failed.length > 1) break;
+    }
+    if (!failed.length) matched++;
+    else if (failed.length > 1) multiple++;
+    else {
+      const {group,value} = failed[0];
+      if (value === null) group.missing.push(row);
+      else group.misses.push({row,value,gap:Math.abs(value - Number(group.rule.value))});
+    }
+  }
+  for (const group of groups) {
+    // Compare raw observations directly. Subtraction can erase small differences.
+    const sign = ["min","above"].includes(group.rule.op) ? -1 : 1;
+    group.misses.sort((a,b) => sign*(a.value-b.value) || a.row.symbol.localeCompare(b.row.symbol));
+    let added = group.misses.length;
+    for (let i = added - 1; i >= 0; i--) {
+      if (group.misses[i].value !== group.misses[i+1]?.value) added = i + 1;
+      group.misses[i].added = added;
+    }
+  }
+  return {groups,matched,multiple};
+}
+
 function applyRules(base, rules) {
   let matches = base;
   const steps = rules.map(rule => {
@@ -60,13 +102,9 @@ function applyRules(base, rules) {
     let missing = 0;
     const invalid = !validRule(rule);
     matches = invalid ? [] : matches.filter(row => {
-      const raw = screenValue(row, rule.key);
-      if (!Number.isFinite(raw)) {
-        missing++;
-        return false;
-      }
-      const scale = screenFactors.get(rule.key)[2] || 1;
-      return screenOperators.get(rule.op)[1](raw / scale, Number(rule.value));
+      const value = ruleValue(row,rule);
+      if (value === null) missing++;
+      return passes(value,rule);
     });
     return {count, missing, invalid, passed: matches.length};
   });
@@ -83,4 +121,4 @@ function validScreen(screen, allowed) {
     ["symbol", ...screenFactors.keys()].includes(screen.sort) && [1,-1].includes(screen.direction);
 }
 
-if (typeof module !== "undefined") module.exports = {applyRules, validRule, validScreen, indexSectorRanks, screenValue};
+if (typeof module !== "undefined") module.exports = {auditScreen, applyRules, validRule, validScreen, indexSectorRanks, screenValue};

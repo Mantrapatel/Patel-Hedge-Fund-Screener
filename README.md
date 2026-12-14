@@ -140,3 +140,9 @@ Each step counts survivors and missing observations among the remaining rows. Ex
 Use **Factor screen → Sector leaders** for listings at or above the 75th sector percentile in both net margin and four-session return. Switch the results table to **Sector percentiles** to sort any of six measures. Expand a company’s metric to inspect its value, peer median, and lower, tied and higher counts.
 
 Each metric uses the full edition before any filter. Exclude the selected symbol and missing values. Require at least five other listings in the same sector. Compute 100 × (lower + tied / 2) / covered peers on unrounded values. The display rounds to one decimal. CSV includes unrounded ranks and peer counts. A higher percentile indicates a larger value, including for volatility. Drawdown is signed, so a value closer to zero is larger. Annual comparisons may span different fiscal years. This listing-level measure includes separate share classes. The equal-weight basket benchmark uses a distinct issuer-level cohort.
+
+### What missed the screen?
+
+Open the breakdown below the factor rules. The starting population already reflects search, dropdowns and watchlist scope. Every listing belongs to exactly one group. It passes, misses one numerical cutoff, lacks one required value, or has multiple exclusions. A missing measurement includes an unavailable sector percentile.
+
+Choose a rule and an excluded listing to preview a single change. The preview moves that boundary to the listing’s exact measurement, includes ties and leaves all other conditions fixed. When an exclusive rule excludes an equal value, the gap is zero. The preview includes that boundary. The displayed gap is rounded and the exact cutoff expands separately. Previews leave the active selection, exports and saved screens unchanged.

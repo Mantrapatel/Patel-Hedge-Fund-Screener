@@ -67,3 +67,52 @@ test("Every daily rank matches independent pair counts in the full sector", () =
     }
   }
 });
+
+const {auditScreen} = context;
+test("Audit separates one missing input, one measured failure and multiple exclusions", () => {
+  const factors = [rule("margin","min","15"),rule("vol","max","2")];
+  const rows = [[15,2],[null,1],[14,2],[13,3],[null,null],[20,3],[15,null]]
+    .map(([margin,vol],i)=>({symbol:"R"+i,margin,vol}));
+  for (const rules of [factors,[...factors].reverse()]) {
+    const result = auditScreen(rows,rules);
+    assert.equal(result.matched,1);
+    assert.equal(result.multiple,2);
+    for (const group of result.groups) {
+      assert.equal(group.misses.length,1);
+      assert.equal(group.missing.length,1);
+      assert.equal(group.misses[0].row.symbol,group.rule.key==="vol" ? "R5" : "R2");
+    }
+  }
+  assert.equal(auditScreen(rows,[]),null);
+  assert.equal(auditScreen(rows,[rule("vol","min","")]),null);
+});
+test("Strict equality, ties and negative drawdowns use inclusive previews", () => {
+  const values = [-3,-5,-5,-8,-9,-9,-11];
+  const rows = values.map((draw,i)=>({symbol:"R"+i,draw}));
+  const {groups:[{misses}]} = auditScreen(rows,[rule("draw","above","-5")]);
+  assert.deepEqual(Array.from(misses,m=>m.added),[2,2,3,5,5,6]);
+  assert.equal(misses[0].gap,0);
+  assert.equal(misses[2].gap,3);
+});
+test("Every preview agrees with rescanning the full snapshot with one changed rule", () => {
+  const rows = JSON.parse(fs.readFileSync("docs/daily.json","utf8")).rows;
+  indexSectorRanks(rows);
+  for (const rules of [
+    [rule("margin","min","15.5"),rule("vol","max","2")],
+    [rule("marginRank","above","75"),rule("moveRank","min","75")],
+    [rule("cash","below","1.5"),rule("cash","above","-1"),rule("draw","min","-10")],
+  ]) {
+    const audit = auditScreen(rows,rules);
+    assert.equal(audit.matched,applyRules(rows,rules).matches.length);
+    let count = audit.matched + audit.multiple;
+    for (const group of audit.groups) {
+      count += group.missing.length + group.misses.length;
+      for (const item of group.misses) {
+        const changed = rules.map(r=>r===group.rule ?
+          rule(r.key,["above","min"].includes(r.op)?"min":"max",String(item.value)) : r);
+        assert.equal(applyRules(rows,changed).matches.length,audit.matched+item.added);
+      }
+    }
+    assert.equal(count,rows.length);
+  }
+});

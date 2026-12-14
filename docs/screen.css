@@ -61,3 +61,33 @@ td.percentile {
   background: linear-gradient(to right, var(--mint) var(--rank,0%),var(--line) var(--rank,0%))
     center bottom 6px / calc(100% - 28px) 3px no-repeat;
 }
+
+#screenAudit { border-block: 1px solid var(--line); margin: 12px 0; padding: 0 2px }
+#screenAudit > summary { font-weight: 600; color: var(--ink) }
+#auditTotal { font: 12px/1.6 var(--mono); color: var(--mint); margin-left: 12px }
+.auditStrip { display: flex; height: 9px; gap: 2px; margin: 6px 0 12px }
+.auditStrip span { flex-basis: 0 }
+.auditKey { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px }
+.auditKey i { display: inline-block; width: 9px; height: 9px; margin-right: 6px }
+.auditKey b { font-family: var(--mono) }
+#screenAudit .pass { background: var(--mint) }
+#screenAudit .miss { background: #bd521f }
+#screenAudit .absent { background: repeating-linear-gradient(135deg,#555f68 0 2px,transparent 2px 4px) }
+#screenAudit .other { background: #a5afaa }
+.auditGrid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); margin: 14px 0; gap: 15px }
+.auditControls { display: grid; align-content: start; gap: 4px }
+.auditControls button { text-align: left; overflow-wrap: anywhere; padding: 12px }
+.auditControls small { color: inherit; display: block; margin-top: 4px }
+.auditControls button[aria-pressed=true] small { color: var(--gold) }
+.auditPreview { background: var(--panel); border-left: 3px solid var(--mint); padding: 14px; overflow-wrap: anywhere }
+.auditPreview select { width: 100%; margin: 6px 0 12px }
+.auditPreview label, .auditPreview small { display: block; font: 12px/1.55 var(--mono); color: var(--fade) }
+.auditPreview details { margin-top: 10px; border-top: 1px solid var(--line) }
+.auditImpact { display:flex; align-items: baseline; flex-wrap: wrap; margin-top: 5px; gap: 10px; color: var(--mint) }
+.auditImpact b { font-size: 26px; letter-spacing: -.04em }
+@media(max-width:740px) {
+  #auditTotal { display: block; margin-left: 0 }
+  .auditGrid { grid-template-columns: minmax(0,1fr); gap: 8px }
+  .auditKey { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
+  .auditKey b { display: block; margin-left: 15px }
+}

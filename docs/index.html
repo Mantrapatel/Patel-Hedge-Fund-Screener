@@ -24,6 +24,7 @@
     <script defer src="edition.js"></script>
     <link rel="stylesheet" href="screen.css" />
     <script defer src="screen.js"></script>
+    <script defer src="screen-audit.js"></script>
     <script defer src="screen-ui.js"></script>
     <script defer src="atlas.js"></script>
   </head>
@@ -108,6 +109,10 @@
             <div class="ruleActions"><button id="addRule" class="primary">+ Add rule</button>
               <button id="clearRules" disabled>Clear rules</button>
               <span>Up to 8 rules · $bn = billion USD</span></div>
+            <details id="screenAudit" hidden>
+              <summary>What missed the screen? <span id="auditTotal"></span></summary>
+              <div id="auditBody"></div>
+            </details>
             <div class="screenLibrary">
               <input id="screenName" aria-label="Screen name" placeholder="Name your screen" maxlength="40" />
               <button id="saveScreen">Save locally</button>

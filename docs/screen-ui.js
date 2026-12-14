@@ -146,6 +146,7 @@ const screenDesk = (() => {
     $("screenSummary").textContent = rules.map(({key,op,value}) =>
       screenFactors.get(key)[0] + " " + screenOperators.get(op)[0] + " " +
       (value || "?") + screenFactors.get(key)[1]).join("  ·  ");
+    renderScreenAudit(base, rules);
     return matches;
   }
   function init() {

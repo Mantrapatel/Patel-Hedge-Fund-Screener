@@ -216,7 +216,7 @@ const fs = require("fs");
       console.log(id, await p.textContent("#coverage"));
       if (id !== "axis") await click("#reset");
     }
-    await click("#screenDesk summary");
+    await click("#screenDesk > summary");
     await click("#addRule");
     assert.match(await p.innerText("#screenCount"), /withheld/);
     await p.fill(".ruleValue input", String((security("ALL").margin ?? 0)+1));
@@ -245,15 +245,42 @@ const fs = require("fs");
     await click("#reset");
     await p.reload();
     await p.waitForSelector("#detail h2");
-    if (!(await p.locator("#screenDesk").evaluate(d=>d.open))) await click("#screenDesk summary");
+    if (!(await p.locator("#screenDesk").evaluate(d=>d.open))) await click("#screenDesk > summary");
     await p.selectOption("#screenList","Quality test");
     await click("#loadScreen");
     assert.equal(await p.innerText("#screenCount"), "2 rules · "+expected.length+" of "+companies.length+" match");
     assert.ok(expected.includes(await title()));
+    await click("#screenAudit > summary");
+    const outside = companies.filter(r=>Number.isFinite(r.margin) && r.margin < 15.5 &&
+      Number.isFinite(r.vol) && r.vol <= 2).sort((a,b)=>b.margin-a.margin || a.symbol.localeCompare(b.symbol));
+    const unseen = companies.filter(r=>!Number.isFinite(r.margin) && Number.isFinite(r.vol) && r.vol <= 2);
+    const cutoff = p.locator(".auditPreview select");
+    assert.equal(await cutoff.locator("option").count(),outside.length);
+    assert.equal(await p.locator(".auditReadout strong").innerText(),outside[0].symbol+" · "+outside[0].name);
+    await cutoff.selectOption(String(outside.length-1));
+    assert.equal(await p.innerText(".auditImpact b"),expected.length+" → "+(expected.length+outside.length));
+    assert.equal(await p.inputValue(".ruleRow:first-child input"),"15.5");
+    const beforePreview = await title();
+    if (unseen.length) {
+      await click(".auditMissing summary");
+      for (const row of unseen) assert.ok((await p.innerText(".auditMissing")).includes(row.symbol));
+    }
+    await click(".auditControls button:nth-child(2)");
+    assert.match(await p.innerText(".auditReadout"), /volatility ≤/);
+    assert.equal(await title(),beforePreview);
+    await p.fill("#query",outside[0].symbol);
+    assert.equal(await title(),"No selection");
+    assert.equal(await cutoff.locator("option").count(),1);
+    await p.fill("#query","");
+    await second.locator("input").fill("");
+    assert.equal(await p.locator("#screenAudit").isVisible(),false);
+    assert.equal(await p.locator(".auditReadout").count(),0);
+    await second.locator("input").fill("2");
+    await click("#screenAudit > summary");
     for (const width of [320,390,1440]) {
       await p.setViewportSize({width,height:900});
       assert.ok(await p.locator("#screenDesk").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
-      if (!process.argv[2]) await p.locator("#screenDesk").screenshot({path:"/tmp/psu110-"+width+".png"});
+      if (!process.argv[2]) await p.locator("#screenAudit").screenshot({path:"/tmp/psu112-"+width+".png"});
     }
     const rankOf = (row,key) => {
       const other = companies.filter(x => x.sector === row.sector && row !== x && Number.isFinite(x[key]));
@@ -303,7 +330,7 @@ const fs = require("fs");
     await click("#mapNav");
     await click("#clearRules");
     assert.equal(await p.locator(".ruleRow").count(),0);
-    await click("#screenDesk summary");
+    await click("#screenDesk > summary");
     await click("#reset");
     await p.fill("#query", "XXXXX");
     assert.equal(await p.locator("#detail h2").innerText(), "No selection");
