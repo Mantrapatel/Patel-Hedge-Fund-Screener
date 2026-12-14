@@ -135,7 +135,35 @@ const fs = require("fs");
     await p.waitForSelector("#restore");
     assert.match(await p.innerText("#experimentSource"), /rejected/);
     assert.equal(await p.locator("#experimentResult svg").count(), 0);
+    const splitTest = {
+      ...file("AAPL"),
+      buffer: Buffer.from(
+        "Date,Symbol,Close\n" +
+          [100, 102, 104, 52, 53]
+            .map((v, i) => sample[i][0] + ",AAPL," + v)
+            .join("\n"),
+      ),
+    };
+    await p.setInputFiles("#history", splitTest);
+    await p.waitForSelector("#priceBasis");
+    await p.selectOption("#priceBasis", "raw");
+    assert.match(await p.innerText("#basisStatus"), /withheld/);
+    assert.equal(await p.locator("#experimentResult svg").count(), 0);
     await p.setInputFiles("#history", file("AAPL"));
+    await p.waitForFunction(
+      () =>
+        document
+          .querySelector("#experimentSource")
+          .textContent.includes("30 closes") &&
+        document
+          .querySelector("#experimentSource")
+          .textContent.includes("Local file"),
+    );
+    assert.equal(await p.inputValue("#priceBasis"), "");
+    assert.equal(await p.locator("#experimentResult button").count(), 0);
+    await p.selectOption("#priceBasis", "total");
+    assert.match(await p.innerText("#basisStatus"), /embedded/);
+    await p.selectOption("#priceBasis", "split");
     await p.waitForSelector("#experimentResult svg");
     assert.match(await p.innerText("#experimentSource"), /Local file/);
     const [run] = await Promise.all([
@@ -143,6 +171,7 @@ const fs = require("fs");
       click("#experimentResult button"),
     ]);
     const record = JSON.parse(fs.readFileSync(await run.path()));
+    assert.equal(record.declaredPriceBasis, "split");
     const { execFileSync } = require("node:child_process");
     const replay = execFileSync("python3", ["verify_experiment.py"], {
       input: JSON.stringify(record),
@@ -174,6 +203,13 @@ const fs = require("fs");
       altered.bars[0][1] += 1;
       fs.writeFileSync(jsonPath, JSON.stringify(altered));
       assert.throws(verify, /close mismatch/);
+      fs.writeFileSync(
+        jsonPath,
+        JSON.stringify({ ...record, declaredPriceBasis: "raw" }),
+      );
+      assert.throws(verify, /unsupported price basis/);
+      fs.writeFileSync(jsonPath, JSON.stringify({ ...record, version: 2 }));
+      assert.match(verify(), /price basis unknown/);
       const legacy = { ...record, version: 1 };
       delete legacy.csvSha256;
       fs.writeFileSync(jsonPath, JSON.stringify(legacy));
@@ -186,6 +222,8 @@ const fs = require("fs");
     assert.equal(record.symbol, "AAPL");
     assert.equal(record.model.log.length, 28);
     assert.equal(record.settings.rule, "reversal");
+    await p.selectOption("#priceBasis", "");
+    assert.equal(await p.locator("#experimentResult svg").count(), 0);
     await click("#mapNav");
     await p.fill("#query", "AVGO");
     await p.fill("#query", "AAPL");

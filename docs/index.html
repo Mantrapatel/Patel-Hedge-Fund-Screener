@@ -213,6 +213,21 @@
                   aria-label="Local price CSV"
                 />
               </details>
+              <div id="basisPanel" hidden>
+                <label for="priceBasis"
+                  >How did your source adjust these closes?</label
+                >
+                <select id="priceBasis">
+                  <option value="">Unknown · Check your source</option>
+                  <option value="split">Split-adjusted prices</option>
+                  <option value="total">Split and dividend adjusted</option>
+                  <option value="unchanged">
+                    Raw · I checked there were no splits
+                  </option>
+                  <option value="raw">Raw · Splits present or unchecked</option>
+                </select>
+                <p id="basisStatus" role="status"></p>
+              </div>
               <small id="experimentSource" role="status"></small
               ><button id="restore" hidden>Return to archive</button>
               <details>

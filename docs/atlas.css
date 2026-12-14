@@ -770,3 +770,18 @@ input[type="range"] {
     font-size: 26px;
   }
 }
+#basisPanel {
+  margin: 14px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #101b30;
+}
+#basisPanel select {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+#basisPanel p {
+  margin-bottom: 0;
+}

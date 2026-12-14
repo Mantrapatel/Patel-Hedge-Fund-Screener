@@ -84,7 +84,7 @@ No institutional adoption or superiority claim is implied. A prospective compari
 
 ## Strategy Lab
 
-Select a ticker and open Strategy Lab. Use the archived closes or import a CSV with Date, Symbol and Close headers for that exact ticker. The browser reads local prices in memory. Changing companies clears the import. A file is self-reported and the date and ticker checks cannot establish its provenance.
+Select a ticker and open Strategy Lab. Use the archived closes or import a CSV with Date, Symbol and Close headers for that exact ticker. Select the adjustment basis documented by your source. An unchecked raw series can mistake a share split for an investment loss. The lab withholds local results until you specify split-adjusted closes, split and dividend adjusted closes, or confirm there were no splits over a raw series. Version 3 exports include this user declaration. The verifier checks its presence and allowed values but cannot validate it against the provider. The browser reads local prices in memory. Changing companies clears the import. A file is self-reported and the date and ticker checks cannot establish its provenance.
 
 The rule observes the trailing average at one close and trades at the next available close. Differences within 1e-12 of the larger absolute price are treated as ties. Both paths end in cash and incur the specified cost on each order. No extra dividend cash flows, interest or taxes are added. The chart and ledger expose interval timing and exposure. Selecting a recent segment after observing the full history can introduce bias.
 

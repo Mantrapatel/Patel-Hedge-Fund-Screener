@@ -33,7 +33,7 @@ def archive_rows():
 
 def compare_source(payload, record):
     require(len(payload) <= 1000000, "CSV too large")
-    if record["version"] == 2:
+    if record["version"] >= 2:
         require(hashlib.sha256(payload).hexdigest() == record["csvSha256"],
                 "CSV bytes differ from the imported file")
     lines = payload.decode("utf-8-sig").strip().split("\n")
@@ -55,10 +55,13 @@ def compare_source(payload, record):
 
 
 def verify(record, original=None):
-    require(type(record["version"]) is int and record["version"] in (1,2), "Unsupported export format")
+    require(type(record["version"]) is int and record["version"] in (1,2,3), "Unsupported export format")
     local = record["source"] == "local CSV"
-    if record["version"] == 2:
+    if record["version"] >= 2:
         require(local and re.fullmatch("[0-9a-f]{64}",record["csvSha256"]), "Invalid CSV fingerprint")
+    if record["version"] == 3:
+        require(record.get("declaredPriceBasis") in ("split", "total", "unchanged"),
+                "Missing or unsupported price basis")
     if original is not None:
         require(local, "CSV is only applicable to local experiments")
         compare_source(original,record)
@@ -122,7 +125,9 @@ def verify(record, original=None):
     if local:
         scope = "math only, ticker and source unverified"
         if original is not None:
-            scope = "original CSV matched" if record["version"] == 2 else "legacy CSV rows matched, no fingerprint"
+            scope = "original CSV matched" if record["version"] >= 2 else "legacy CSV rows matched, no fingerprint"
+        scope += (" · user-declared price basis " + record["declaredPriceBasis"]
+                  if record["version"] == 3 else " · price basis unknown")
     return f"{symbol} · {scope} · {len(model['log'])} closes and {orders} orders"
 
 

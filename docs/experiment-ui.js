@@ -8,10 +8,20 @@ const experiment = (() => {
   const ids = ["lookback", "cost", "policy", "segment"];
   const input = document.getElementById("history");
   const node = (id) => document.getElementById(id);
+  const basis = node("priceBasis");
+  const basisNotes = {
+    split: "Price changes exclude dividend cash flows.",
+    total:
+      "Dividends are embedded in adjusted values. Simulated fills use those values, not historical execution quotes.",
+    unchanged:
+      "Raw closes rely on your confirmation that the full series contains no splits. Dividends are excluded.",
+  };
+  basis.onchange = refresh;
   function reset() {
     version++;
     uploaded = null;
     fingerprint = null;
+    basis.value = "";
     loading = false;
     problem = "";
     input.value = "";
@@ -23,6 +33,7 @@ const experiment = (() => {
     loading = true;
     uploaded = null;
     fingerprint = null;
+    basis.value = "";
     problem = "";
     refresh();
     try {
@@ -58,6 +69,7 @@ const experiment = (() => {
       ? owner.symbol + " / Rule test"
       : "Select a security";
     input.disabled = !owner;
+    node("basisPanel").hidden = !uploaded;
     node("restore").hidden = !uploaded && !problem && !loading;
     const source = node("experimentSource");
     source.textContent = "";
@@ -91,6 +103,13 @@ const experiment = (() => {
       bars[0][0] +
       " → " +
       bars.at(-1)[0];
+    if (uploaded) {
+      const note = basisNotes[basis.value];
+      node("basisStatus").textContent = note
+        ? "User-declared · " + note
+        : "Results withheld. An unadjusted split can appear as a large gain or loss. Check the provider’s documentation or import adjusted data.";
+      if (!note) return;
+    }
     const settings = {
       period: node("lookback").valueAsNumber,
       bps: node("cost").valueAsNumber,
@@ -238,8 +257,10 @@ const experiment = (() => {
     };
     const symbol = owner.symbol;
     const record = {
-      version: uploaded ? 2 : 1,
-      ...(uploaded ? { csvSha256: fingerprint } : {}),
+      version: uploaded ? 3 : 1,
+      ...(uploaded
+        ? { csvSha256: fingerprint, declaredPriceBasis: basis.value }
+        : {}),
       symbol,
       source: uploaded ? "local CSV" : owner.source,
       settings,
