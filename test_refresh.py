@@ -6,7 +6,7 @@ import unittest
 import zipfile
 from datetime import datetime, timedelta
 from pathlib import Path
-from refresh import TARGET, NY, build, unique, filing_links, prices, PRICES
+from refresh import TARGET, NY, build, unique, filing_links, prices, PRICES, market_days
 from statistics import mean
 
 
@@ -61,6 +61,27 @@ class DailyTests(unittest.TestCase):
             self.assertFalse(filing_links(path,{'TEST':{'CIK':'124'}},day))
             self.assertTrue(filing_links(path,{'TEST':{'CIK':'123'}},day))
             self.assertFalse(filing_links(path,{'TEST':{'CIK':'123'}},day+timedelta(days=8)))
+
+    def test_market_window(self):
+        universe=list(range(503))
+        days=[(datetime(2026, 1, 1)+timedelta(days=i)).date().isoformat()
+              for i in range(90) if (datetime(2026, 1, 1)+timedelta(days=i)).weekday()<5]
+        histories={symbol:set(days) for symbol in universe}
+        self.assertEqual(market_days(histories, universe, days[:-1]), days[-60:])
+        missing=days[-3]
+        for symbol in universe[:60]:
+            histories[symbol].remove(missing)
+        # Non-members cannot make up the missing coverage.
+        histories.update({i:{missing} for i in range(600,700)})
+        with self.assertRaisesRegex(ValueError, 'Partial market date '+missing):
+            market_days(histories, universe)
+        for symbol in universe[60:]:
+            histories[symbol].remove(missing)
+        with self.assertRaisesRegex(ValueError, 'Lost published market date '+missing):
+            market_days(histories, universe, days[:-1])
+        for symbol in universe[:500]:
+            histories[symbol].add(missing)
+        self.assertEqual(market_days(histories, universe, days), days[-60:])
 
     def test_incomplete_feed(self):
         with self.assertRaisesRegex(ValueError,'common closes'):

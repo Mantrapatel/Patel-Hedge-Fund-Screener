@@ -121,11 +121,21 @@ def filing_links(path, universe, today):
     return result
 
 
-def build(companies, histories, universe, facts, events, sources, now):
-    counts=Counter(day for series in histories.values() for day in series)
+def market_days(histories, universe, previous=()):
     require(480 <= len(universe) <= 530,'Universe size changed unexpectedly')
-    days=sorted(d for d,n in counts.items() if n>=len(universe)*.9)[-60:]
+    counts=Counter(day for symbol in universe for day in histories.get(symbol, {}))
+    # A thin date is still evidence of a session. Filtering it out shifts every SMA.
+    days=sorted(counts)[-60:]
     require(len(days)==60, 'Need 60 common closes')
+    for day in days:
+        require(counts[day]>=len(universe)*.9, f'Partial market date {day}')
+    for day in previous:
+        require(day < days[0] or day in counts, f'Lost published market date {day}')
+    return days
+
+
+def build(companies, histories, universe, facts, events, sources, now, previous=()):
+    days=market_days(histories, universe, previous)
     latest=date.fromisoformat(days[-1])
     require(0 <= (now.date()-latest).days <= 5, 'Stale price feed')
     rows=[]
@@ -157,6 +167,8 @@ def build(companies, histories, universe, facts, events, sources, now):
 
 def refresh():
     now=datetime.now(NY)
+    prior=json.loads(TARGET.read_text()) if TARGET.exists() else None
+    previous={day for row in prior['rows'] for day,_ in row.get('bars', [])} if prior else set()
     with tempfile.TemporaryDirectory() as root:
         tmp=Path(root)
         sources={}
@@ -171,9 +183,8 @@ def refresh():
             sources['filings']=info
         except (OSError,KeyError,ValueError,subprocess.CalledProcessError,zipfile.BadZipFile) as exc:
             print('Optional filing source unavailable',type(exc).__name__)
-        data=build(companies,histories,universe,facts,events,sources,now)
-    if TARGET.exists():
-        prior=json.loads(TARGET.read_text())
+        data=build(companies,histories,universe,facts,events,sources,now,previous)
+    if prior:
         require(data['asOf']>=prior['asOf'],'Price date moved backwards')
         if data['asOf']==prior['asOf'] and all(data['sources'][k]['url']==prior['sources'][k]['url']
                 for k in ('universe','prices','finance')) and not events and prior['sources'].get('filings'):
