@@ -91,3 +91,8 @@ td.percentile {
   .auditKey { display: grid; grid-template-columns: 1fr 1fr; gap: 8px }
   .auditKey b { display: block; margin-left: 15px }
 }
+.recordPanel { border-top: 1px solid var(--line); margin-top: 10px; overflow-wrap: anywhere }
+.recordPanel > summary { font-weight: 600 }
+.recordPanel strong { display:block; margin-block: 10px; color:var(--violet) }
+.recordPanel code, #recordStatus { font:12px/1.5 var(--mono) }
+#recordStatus:not(:empty) { margin-top: 10px; color: var(--mint) }

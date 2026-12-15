@@ -118,9 +118,12 @@ function select(r, focus = true) {
   if (focus && innerWidth <= 1000)
     $("detail").scrollIntoView({ block: "start" });
 }
-function update() {
+function screenBase() {
   const target = data.find(r => r.symbol === $("query").value.trim().toUpperCase());
-  rows = screenDesk.filter((target ? [target] : data).filter(matches));
+  return (target ? [target] : data).filter(matches);
+}
+function update() {
+  rows = screenDesk.filter(screenBase());
   order();
   page = 0;
   const exact = rows.find(
@@ -631,10 +634,11 @@ function order() {
   rows.sort((a, b) => {
     const x = screenValue(a, sort),
       y = screenValue(b, sort);
-    if (x == null || y == null) return (x == null) - (y == null);
+    const tickerOrder = (a.symbol > b.symbol) - (a.symbol < b.symbol);
+    if (x == null || y == null) return (x == null) - (y == null) || tickerOrder;
     return (
-      direction * (typeof x === "string" ? x.localeCompare(y) : x - y) ||
-      a.symbol.localeCompare(b.symbol)
+      direction * (typeof x === "string" ? tickerOrder : x - y) ||
+      tickerOrder
     );
   });
 }
@@ -797,7 +801,8 @@ async function start() {
       signal: AbortSignal.timeout(20000),
     });
     if (!res.ok) throw Error();
-    const snapshot = await res.json();
+    const bytes = await res.arrayBuffer();
+    const snapshot = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
     verifyEdition(snapshot);
     showEdition(snapshot);
     data = snapshot.rows;
@@ -813,6 +818,7 @@ async function start() {
     current = data.find((r) => r.symbol === "AVGO");
     $("app").hidden = false;
     note.hidden = true;
+    bindScreenRecord(bytes);
     screenDesk.init();
     initReplay();
     update();

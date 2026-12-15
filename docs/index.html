@@ -25,6 +25,7 @@
     <link rel="stylesheet" href="screen.css" />
     <script defer src="screen.js"></script>
     <script defer src="screen-audit.js"></script>
+    <script defer src="screen-record.js"></script>
     <script defer src="screen-ui.js"></script>
     <script defer src="atlas.js"></script>
   </head>
@@ -121,6 +122,18 @@
             </div>
             <p>Saves rules, search, dropdown filters and table order on this device. Reopening uses the loaded edition. Watchlists and pins stay separate.</p>
             <div id="screenStatus" role="status"></div>
+            <details class="recordPanel">
+              <summary>Export a reproducible screen</summary>
+              <p>The record includes your search, filters, rule counts, excluded tickers and ordered results. The source file preserves this edition.</p>
+              <strong id="recordPrivacy" hidden>Watchlist is active. Its symbols will be included in this record.</strong>
+              <div class="ruleActions">
+                <button id="recordDownload" class="primary">Download record</button>
+                <button id="recordSource">Download source</button>
+              </div>
+              <div id="recordStatus" role="status"></div>
+              <p>From the project folder run <code>python3 verify_screen.py record.json source.json</code> using your downloaded filenames.
+              Check the source against a trusted copy. <a href="https://github.com/Mantrapatel/Patel-Stock-Universe/blob/main/verify_screen.py" target="_blank" rel="noopener">View Python verifier ↗</a></p>
+            </details>
           </div>
         </details>
         <div class="work">

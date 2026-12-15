@@ -197,8 +197,27 @@ const fs = require("fs");
       fs.readFileSync(await dl.path(), "utf8").split("\n").length,
       companies.length + 1,
     );
+    async function verifyScreenDownload(source = "daily") {
+      const desk = p.locator("#screenDesk");
+      const wasOpen = await desk.evaluate(d=>d.open);
+      if (!wasOpen) await click("#screenDesk > summary");
+      if (!await p.locator(".recordPanel").evaluate(d=>d.open)) await click(".recordPanel summary");
+      const recordPath = await saveReport("#recordDownload");
+      const rawPath = await saveReport("#recordSource");
+      const record = JSON.parse(fs.readFileSync(recordPath,"utf8"));
+      assert.deepEqual(fs.readFileSync(rawPath),fs.readFileSync("docs/"+source+".json"));
+      const verified = verifyCommand("python3",["-B","verify_screen.py",recordPath,rawPath],{encoding:"utf8"});
+      assert.match(verified,/Screen verified/);
+      assert.equal(record.edition,source);
+      assert.equal(record.symbols.length,Number(await p.locator("#metrics b").first().innerText()));
+      await click(".recordPanel summary");
+      if (!wasOpen) await click("#screenDesk > summary");
+      return record;
+    }
     await click("#saved");
     assert.equal(await title(), "AVGO");
+    const watchedScreen = await verifyScreenDownload();
+    assert.deepEqual(watchedScreen.watchlist,["AVGO"]);
     await p.reload();
     await click("#saved");
     assert.equal(await title(), "AVGO");
@@ -219,10 +238,15 @@ const fs = require("fs");
     await click("#screenDesk > summary");
     await click("#addRule");
     assert.match(await p.innerText("#screenCount"), /withheld/);
+    await click(".recordPanel summary");
+    await click("#recordDownload");
+    assert.match(await p.innerText("#recordStatus"), /Complete all rules/);
+    await click(".recordPanel summary");
     await p.fill(".ruleValue input", String((security("ALL").margin ?? 0)+1));
     await p.fill("#query","ALL");
     assert.equal(await title(),"No selection");
     assert.match(await p.innerText("#detail"), /ALL is excluded/);
+    assert.deepEqual((await verifyScreenDownload()).symbols,[]);
     await p.fill(".ruleValue input", "15.5");
     await p.fill("#query","");
     await click("#addRule");
@@ -239,6 +263,9 @@ const fs = require("fs");
     const symbols = fs.readFileSync(await screenCsv.path(),"utf8").split(/\r?\n/).slice(1)
       .map(line => line.split(",")[0].replaceAll('"',"")).sort();
     assert.deepEqual(symbols, expected);
+    const numericReport = await verifyScreenDownload();
+    assert.deepEqual(numericReport.symbols,expected);
+    assert.equal(numericReport.watchlist,null);
     await p.fill("#screenName","Quality test");
     await click("#saveScreen");
     assert.match(await p.innerText("#screenStatus"), /Saved/);
@@ -320,6 +347,8 @@ const fs = require("fs");
     }
     if (!process.argv[2]) await p.locator(".peer").screenshot({path:"/tmp/psu111.png"});
     await p.fill("#query","");
+    const rankedReport = await verifyScreenDownload();
+    assert.deepEqual(rankedReport.symbols, sorted.map(r=>r.symbol));
     await p.fill("#screenName","Ranked");
     await click("#saveScreen");
     await click("#reset");
@@ -575,6 +604,8 @@ const fs = require("fs");
     assert.equal(await history.count(), 0);
     assert.equal(await p.locator("#screenList option").count(),1);
     assert.match(await p.innerText("#detail"), /Headline tone/);
+    await p.selectOption("#news","has");
+    await verifyScreenDownload("screen");
     assert.deepEqual(errors, []);
     console.log("PASS");
   } finally {

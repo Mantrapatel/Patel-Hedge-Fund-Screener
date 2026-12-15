@@ -1,5 +1,7 @@
 """Cross-language replay of the live browser calculation, plus rejection tests."""
 import copy
+import hashlib
+from verify_screen import verify as verify_screen
 import json
 from pathlib import Path
 import subprocess
@@ -96,6 +98,51 @@ class PortfolioTests(unittest.TestCase):
             self.assertIn("Portfolio verified", result)
             result = subprocess.run(cmd + [str(ROOT / "docs/screen.json")], capture_output=True)
             self.assertNotEqual(result.returncode, 0)
+
+
+class ScreenTests(unittest.TestCase):
+    def setUp(self):
+        rows = [
+            dict(symbol=s, name=n, sector="Test", margin=m, cash=c, filings=[1])
+            for s,n,m,c in [
+                ("AA","Example",30,2e9), ("AB","AA Test",10,3e9),
+                ("AC","Third",None,2e9), ("AD","Fourth",10,-1),
+                ("AE","Fifth",30,1e9), ("AF","Sixth",20,3e9),
+            ]
+        ]
+        self.raw = json.dumps(dict(rows=rows, asOf="2026-01-02", sources={})).encode()
+        self.report = dict(schema="psu-screen-v1", edition="daily", asOf="2026-01-02",
+            sha256=hashlib.sha256(self.raw).hexdigest(), direction=-1, sort="margin",
+            filters=dict(query="", sector="Test", finance="", trend="", news="has"),
+            watchlist=None, base=6, symbols=["AA","AF"],
+            rules=[dict(key="margin",op="min",value="20"),dict(key="cash",op="above",value="1")],
+            steps=[dict(count=6,missing=1,invalid=False,passed=3),
+                   dict(count=3,missing=0,invalid=False,passed=2)],
+            exclusions=dict(multiple=1,groups=[dict(outside=["AB"],unavailable=["AC"]),
+                                              dict(outside=["AE"],unavailable=[])]))
+
+    def test_screen_replay(self):
+        self.assertEqual(verify_screen(self.report,self.raw)["symbols"], ["AA","AF"])
+        for altered in [self.raw+b" ", self.raw.replace(b"Third", b"Other")]:
+            with self.assertRaisesRegex(ValueError, "fingerprint"):
+                verify_screen(self.report, altered)
+
+    def test_reject_changed_screen_results(self):
+        for path, value in [
+            (("symbols",),["AF","AA"]), (("symbols",),["AA"]), (("base",),True),
+            (("filters","news"),"Positive"), (("rules",0,"value"),"31"),
+            (("rules",1,"op"),"min"), (("rules",0,"key"),"unknown"),
+            (("steps",0,"missing"),0), (("exclusions","groups",0,"outside"),["AC"]),
+            (("exclusions","multiple"),0), (("edition",),"screen"), (("direction",),True),
+            (("watchlist",),["AA","AA"]), (("watchlist",),["UNKNOWN"]), (("extra",),0),
+        ]:
+            report = copy.deepcopy(self.report)
+            target = report
+            for key in path[:-1]:
+                target = target[key]
+            target[path[-1]] = value
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                verify_screen(report,self.raw)
 
 
 if __name__ == "__main__":

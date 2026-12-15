@@ -146,3 +146,17 @@ Each metric uses the full edition before any filter. Exclude the selected symbol
 Open the breakdown below the factor rules. The starting population already reflects search, dropdowns and watchlist scope. Every listing belongs to exactly one group. It passes, misses one numerical cutoff, lacks one required value, or has multiple exclusions. A missing measurement includes an unavailable sector percentile.
 
 Choose a rule and an excluded listing to preview a single change. The preview moves that boundary to the listing’s exact measurement, includes ties and leaves all other conditions fixed. When an exclusive rule excludes an equal value, the gap is zero. The preview includes that boundary. The displayed gap is rounded and the exact cutoff expands separately. Previews leave the active selection, exports and saved screens unchanged.
+
+### Independently replay a screen
+
+Under **Factor screen → Export a reproducible screen**, download both files. Keep the original bytes of the source JSON. Formatting it, or saving a different snapshot with the same date, changes its SHA-256 fingerprint. The separate basket export can use different JSON formatting.
+
+From the repository root, replace the two example filenames with your own.
+
+```sh
+python3 -B verify_screen.py record.json source.json
+```
+
+The Python verifier uses only the standard library and the adjacent verify_portfolio.py helpers. It reconstructs the starting set, exact-ticker precedence, annual and price conditions, sector percentiles, ordered pass counts, one-rule exclusions, multiple exclusions and sorted matches. It supports daily and archive files. It uses the financial and price metrics in the trusted snapshot. It does not independently derive those metrics from filings or exchange records.
+
+Review the record before sharing. It includes search text, active watchlist symbols if restricted to a watchlist, and tickers that miss one rule. Verification establishes consistency with the supplied criteria and source. It cannot prove authorship, detect equivalent criteria producing identical outputs, or authenticate a file pair changed together. For independent checks use a trusted snapshot from the matching Git revision.
