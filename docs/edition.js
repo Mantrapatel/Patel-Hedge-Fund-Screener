@@ -105,18 +105,8 @@ function verifyEdition(snapshot) {
     if (!Array.isArray(r.filings) || !/^\d+$/.test(r.issuer) || r.news.length)
       throw Error("Unverified daily source");
     if (r.room || r.roomCheck) verifyRoom(r);
-    for (const filing of r.filings) {
-      const match = /^https:\/\/www\.sec\.gov\/Archives\/edgar\/data\/(\d+)\/(\d{18})\/(\d{10}-\d{2}-\d{6})-index\.htm$/.exec(filing.url);
-      if (
-        !snapshot.sources.filings ||
-        !match ||
-        match[1].replace(/^0+/, "") !== r.issuer.replace(/^0+/, "") ||
-        match[2] !== match[3].replaceAll("-", "") ||
-        (filing.form !== undefined &&
-          (typeof filing.form !== "string" || !/^[A-Z0-9][A-Z0-9 /-]{0,23}$/.test(filing.form)))
-      )
-        throw Error("Unverified filing identity");
-    }
+    if (r.filings.length && !snapshot.sources.filings) throw Error("Missing filing feed");
+    filingIndex(r);
     if (!r.bars) {
       if (r.close != null || r.move != null || r.gap != null)
         throw Error("Orphan metrics");

@@ -362,7 +362,10 @@ const fs = require("fs");
     await click("#changePanel > summary");
     await p.selectOption("#news","has");
     const selectedBefore = await title();
-    await click("#loadBaseline");
+    const [priorResponse] = await Promise.all([
+      p.waitForResponse("**/11b8243b00d7ac6dd0cc8c042292e22aa0ef990a/docs/daily.json"), click("#loadBaseline")
+    ]);
+    const priorEdition = await priorResponse.json();
     await p.waitForFunction(()=>/hash matched|unavailable/.test(document.querySelector("#changeStatus").textContent));
     assert.match(await p.innerText("#changeStatus"),/hash matched/);
     const previous = "AMAT APD BBY CDW CEG CHRW CI CIEN COO CRWD DHI EMR EW FLEX GILD HSY JBL JCI KR LDOS NDAQ NXPI PFG PNW SWKS VMC WELL WM".split(" ");
@@ -372,12 +375,51 @@ const fs = require("fs");
       [previous.length,liveFiling.length,overlap.length].map(String));
     assert.equal(await title(),selectedBefore);
     if (edition.asOf==="2026-12-11") assert.match(await p.innerText("#changeOutput"),/Same close/);
+    if (edition.sources.filings) {
+      const events = [];
+      for (const row of companies) {
+        const prior = priorEdition.rows.find(r=>r.symbol===row.symbol && Number(r.issuer)===Number(row.issuer));
+        if (!prior) continue;
+        for (const [first,other,status] of [[prior,row,"Baseline only"],[row,prior,"Loaded only"]]) {
+          for (const item of first.filings) {
+            const old = other.filings.find(f=>f.url.split("/").at(-1)===item.url.split("/").at(-1));
+            if (!old) events.push({...item,status,symbol:row.symbol});
+            else if (first===row && (item.form!==old.form || item.at!==old.at))
+              events.push({...item,status:"Metadata changed",symbol:row.symbol});
+          }
+        }
+      }
+      if (events.length) {
+        await click("#filingChanges summary");
+        await p.waitForSelector(".filingEntry");
+        const entries = p.locator(".filingEntry a");
+        const hrefs = () => entries.evaluateAll(links=>links.map(a=>a.href).sort());
+        assert.deepEqual(await hrefs(),events.map(e=>e.url).sort());
+        const sample = events[0];
+        await p.selectOption("#filing-status",sample.status);
+        await p.selectOption("#filing-form",sample.form || "Unclassified");
+        await p.selectOption("#filing-symbol",sample.symbol);
+        assert.deepEqual(await hrefs(),events.filter(e=>e.status===sample.status &&
+          e.symbol===sample.symbol && e.form===sample.form).map(e=>e.url).sort());
+        assert.match(await p.innerText(".filingList"), /Feed updated/);
+        const different = events.find(e=>e.symbol!==sample.symbol &&
+          !events.some(x=>x.symbol===e.symbol && x.status===sample.status && x.form===sample.form));
+        if (different) {
+          await p.selectOption("#filing-symbol",different.symbol);
+          assert.equal(await entries.count(),0);
+          assert.match(await p.innerText(".filingList"), /No matching/);
+        }
+        await click(".filingControls button");
+        assert.equal(await entries.count(),events.length);
+        assert.equal(await title(),selectedBefore);
+      }
+    }
     if (await p.locator('[data-change="coverage"]').count()) {
       await click('[data-change="coverage"] summary');
       for (const width of [320,1440]) {
         await p.setViewportSize({width,height:920});
         assert.ok(await p.locator("#changePanel").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
-        if (!process.argv[2]) await p.locator("#changePanel").screenshot({path:"/tmp/psu114-"+width+".png"});
+        if (!process.argv[2]) await p.locator("#changePanel").screenshot({path:"/tmp/psu115-"+width+".png"});
       }
     }
     await p.fill("#query","AAPL");
@@ -387,6 +429,7 @@ const fs = require("fs");
     await p.setInputFiles("#baselineFile","docs/screen.json");
     await p.waitForFunction(()=>document.querySelector("#changeStatus").textContent.startsWith("Baseline unavailable"));
     assert.equal(await p.locator(".changeTotals").count(),0);
+    assert.equal(await p.locator(".filingEntry").count(),0);
     await p.setInputFiles("#baselineFile","docs/daily.json");
     await p.waitForSelector(".changeTotals");
     assert.match(await p.innerText("#changeOutput"),/unchanged/);

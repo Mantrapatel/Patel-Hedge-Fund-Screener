@@ -142,3 +142,11 @@ test("A changed SEC link set can leave membership unchanged", () => {
   assert.equal(diff.revised.length,1);
   assert.equal(diff.entered.length+diff.exited.length,0);
 });
+
+test("A feed outage cannot turn existing links into apparent removals",()=>{
+  const a = [{symbol:"ONE",issuer:"1",filings:[{url:"a"}]}];
+  const b = [{...a[0],filings:[]}];
+  const changed = screenChanges(a,b,a,[],[],{news:"has"},false);
+  assert.deepEqual(Array.from(changed.coverage[0].reasons),["SEC activity unavailable in one snapshot"]);
+  assert.equal(screenChanges(a,b,a,b,[],{},false).revised.length,0);
+});

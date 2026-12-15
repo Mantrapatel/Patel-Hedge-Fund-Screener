@@ -78,7 +78,8 @@ const screenHistory = (() => {
     const left = applyRules(base,rules).matches;
     const right = exact ? active.filter(r=>r.symbol===query) : active;
     const changes = screenChanges(baseline.rows,data,left,right,rules,
-      Object.fromEntries(filters.map(k=>[k,$(k).value])));
+      Object.fromEntries(filters.map(k=>[k,$(k).value])),
+      Boolean(baseline.sources.filings && edition.sources.filings));
     const same = baseline.asOf === edition.asOf;
     const caption = same ? "Same close · snapshot revisions" : "Different closing dates";
     box.append(el("strong",caption),el("p",baseline.asOf+" → "+edition.asOf+
@@ -98,6 +99,7 @@ const screenHistory = (() => {
       totals.append(stat);
     }
     box.append(totals);
+    renderFilingChanges(box, filingChanges(baseline,edition,left,right));
     for (const [key,title] of [["entered","Entered"],["exited","Exited"],["coverage","Coverage changed"],
         ["identity","Listing or issuer changed"],["revised","Still matched · close, filing date or SEC links changed"]]) {
       const items = changes[key];

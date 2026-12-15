@@ -116,3 +116,19 @@ td.percentile {
   .changeTotals > div { display: flex; flex-direction: column-reverse; justify-content: end }
   .changeTotals small { font-size: 11px }
 }
+
+#changeOutput #filingChanges { max-height: none; overflow: visible }
+.filingControls { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)) auto; gap: 7px }
+.filingCount { font: 12px/1.6 var(--mono); margin-block: 10px }
+.filingList { max-height: 345px; overflow-y: auto; scrollbar-gutter: stable }
+.filingEntry {
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(160px,.65fr) auto;
+  align-items: center; border-top: 1px solid var(--line); gap: 12px; padding: 11px 6px;
+}
+.filingEntry small { display: block; font: 12px/1.5 var(--mono); color: var(--fade) }
+.filingEntry a { font: 12px/1.5 var(--mono); color: var(--mint); text-decoration: underline; text-underline-offset: 3px }
+@media (max-width: 740px) {
+  .filingControls { grid-template-columns: minmax(0,1fr) }
+  .filingEntry { grid-template-columns: minmax(0,1fr); gap: 5px }
+  .filingEntry a { padding-block: 10px }
+}

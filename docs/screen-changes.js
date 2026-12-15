@@ -1,7 +1,7 @@
 "use strict";
 
 // Keep split classes distinct and quarantine reused symbols.
-function screenChanges(before, after, left, right, rules, controls) {
+function screenChanges(before, after, left, right, rules, controls, feedsPresent = true) {
   const older = new Map(before.map(row => [row.symbol,row]));
   const newer = new Map(after.map(row => [row.symbol,row]));
   const was = new Set(left.map(r=>r.symbol)), now = new Set(right.map(r=>r.symbol));
@@ -33,7 +33,8 @@ function screenChanges(before, after, left, right, rules, controls) {
     if (controls.sector && a.sector !== b.sector) reasons.push(a.sector+" → "+b.sector);
     if (controls.query && a.name !== b.name) reasons.push("Company name changed");
     if (controls.news === "has" && Boolean(a.filings.length) !== Boolean(b.filings.length)) {
-      reasons.push("SEC links in feed · "+a.filings.length+" → "+b.filings.length);
+      reasons.push(feedsPresent ? "SEC links in feed · "+a.filings.length+" → "+b.filings.length :
+        "SEC activity unavailable in one snapshot");
       missing = true;
     }
     if (controls.news === "posts" && !!a.room !== !!b.room) {
@@ -59,7 +60,7 @@ function screenChanges(before, after, left, right, rules, controls) {
       if (a.filed !== b.filed)
         reasons.push("Annual filing · "+(a.filed || "unavailable")+" → "+(b.filed || "unavailable"));
       const links = row => row.filings.map(f=>f.url).sort().join("|");
-      if (links(a)!==links(b))
+      if (feedsPresent && links(a)!==links(b))
         reasons.push("SEC link set changed · "+a.filings.length+" → "+b.filings.length);
       if (reasons.length) changes.revised.push({...item,reasons});
       continue;
