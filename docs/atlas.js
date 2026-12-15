@@ -72,15 +72,20 @@ let data = [],
 const saved = new Set(),
   pinned = new Set();
 const filters = ["query", "sector", "finance", "trend", "news"];
-function matches(r) {
-  const q = $("query").value.trim().toLowerCase();
-  const f = $("finance").value,
-    t = $("trend").value,
-    n = $("news").value;
+function activeFilters() {
+  return Object.fromEntries(filters.map(k=>[k,$(k).value.trim()]));
+}
+function activeMatcher() {
+  const controls = activeFilters(), watch = savedOnly ? saved : null;
+  return r=>matchesScreen(r,controls,watch,archived);
+}
+function matchesScreen(r,controls,watch,archive) {
+  const {finance:f, trend:t, news:n, sector} = controls;
+  const q = controls.query.toLowerCase();
   return (
     (r.symbol + " " + r.name).toLowerCase().includes(q) &&
-    (!$("sector").value || r.sector === $("sector").value) &&
-    (!savedOnly || saved.has(r.symbol)) &&
+    (!sector || r.sector === sector) &&
+    (!watch || watch.has(r.symbol)) &&
     (!f ||
       {
         profit: r.profit > 0,
@@ -99,7 +104,7 @@ function matches(r) {
       }[t]) &&
     (!n ||
       (n === "has"
-        ? archived
+        ? archive
           ? r.news.length
           : r.filings.length
         : n === "posts" ? !!r.room : r.news.some((s) => s.tone === n)))
@@ -122,7 +127,7 @@ function select(r, focus = true) {
 }
 function screenBase() {
   const target = data.find(r => r.symbol === $("query").value.trim().toUpperCase());
-  return (target ? [target] : data).filter(matches);
+  return (target ? [target] : data).filter(activeMatcher());
 }
 function update() {
   rows = screenDesk.filter(screenBase());
@@ -643,14 +648,14 @@ function detail() {
   }
   d.append(button("How these figures work", () => $("method").showModal()));
 }
-function order() {
-  rows.sort((a, b) => {
-    const x = screenValue(a, sort),
-      y = screenValue(b, sort);
+function order(list = rows, key = sort, sign = direction) {
+  list.sort((a, b) => {
+    const x = screenValue(a, key),
+      y = screenValue(b, key);
     const tickerOrder = (a.symbol > b.symbol) - (a.symbol < b.symbol);
     if (x == null || y == null) return (x == null) - (y == null) || tickerOrder;
     return (
-      direction * (typeof x === "string" ? tickerOrder : x - y) ||
+      sign * (typeof x === "string" ? tickerOrder : x - y) ||
       tickerOrder
     );
   });

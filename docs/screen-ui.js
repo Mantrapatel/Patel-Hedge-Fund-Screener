@@ -174,24 +174,8 @@ const screenDesk = (() => {
   }
   function record() {
     if (!rules.every(validRule)) return null;
-    const base = screenBase();
-    const {steps} = applyRules(base,rules);
-    const audit = auditScreen(base,rules);
-    return {
-      schema:"psu-screen-v1", edition:archived ? "screen" : "daily", asOf:edition.asOf,
-      filters:Object.fromEntries(filters.map(k=>[k,$(k).value.trim()])),
-      watchlist:savedOnly ? [...saved].sort() : null,
-      rules:rules.map(({key,op,value})=>({key,op,value})),
-      sort, direction, base:base.length, steps,
-      exclusions:audit ? {
-        multiple:audit.multiple,
-        groups:audit.groups.map(g=>({
-          outside:g.misses.map(m=>m.row.symbol).sort(),
-          unavailable:g.missing.map(r=>r.symbol).sort(),
-        })),
-      } : null,
-      symbols:rows.map(r=>r.symbol),
-    };
+    return screenResult(edition,archived,activeFilters(),savedOnly ? [...saved].sort() : null,
+      rules,sort,direction).record;
   }
   return {init, filter, record, refreshHistory() { screenHistory.render(rules,rows); }, reset() { rules = []; rebuild(); }};
 })();

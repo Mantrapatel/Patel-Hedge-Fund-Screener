@@ -64,7 +64,7 @@ function verifyPriceTime(day, updated, now = Date.now()) {
     throw Error("Price publication does not support this close");
 }
 
-function verifyEdition(snapshot) {
+function verifyEdition(snapshot, archive = archived) {
   const list = snapshot.rows;
   if (
     !Array.isArray(list) ||
@@ -78,7 +78,7 @@ function verifyEdition(snapshot) {
     )
   )
     throw Error("Invalid identities");
-  if (archived) {
+  if (archive) {
     if (snapshot.asOf !== "2026-10-06T16:30:00.356Z" || list.length !== 503)
       throw Error("Archive mismatch");
     return;

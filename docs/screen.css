@@ -132,3 +132,9 @@ td.percentile {
   .filingEntry { grid-template-columns: minmax(0,1fr); gap: 5px }
   .filingEntry a { padding-block: 10px }
 }
+
+#replayStatus:not(:empty), .replayedScreen { margin-block: 12px; font: 12px/1.6 var(--mono) }
+.replayedScreen { border-left: 3px solid var(--mint); padding-left: 12px; overflow-wrap: anywhere }
+.replayedScreen ol { max-height: 20rem; overflow: auto; padding-left: 42px }
+.replayedScreen li { padding-block: 6px; border-top: 1px solid var(--line) }
+.replayedScreen small { display: block }

@@ -97,7 +97,7 @@ const screenHistory = (() => {
     } catch {
       if (token !== sequence) return;
       clear();
-      status("Baseline unavailable. Retry or choose an earlier daily source JSON from Export a reproducible screen.");
+      status("Baseline unavailable. Retry or choose an earlier daily source JSON from Save or replay a screen.");
     }
   }
   function init() {
@@ -121,6 +121,7 @@ const screenHistory = (() => {
     }
     const query = $("query").value.trim().toUpperCase();
     const exact = data.some(r=>r.symbol===query) || baseline.rows.some(r=>r.symbol===query);
+    const matches = activeMatcher();
     const base = exact ? baseline.rows.filter(r=>r.symbol===query && matches(r)) :
       baseline.rows.filter(matches);
     const left = applyRules(base,rules).matches;

@@ -140,13 +140,21 @@
               <div id="changeOutput"></div>
             </details>
             <details class="recordPanel">
-              <summary>Export a reproducible screen</summary>
+              <summary>Save or replay a screen</summary>
               <p>The record includes your search, filters, rule counts, excluded tickers and ordered results. The source file preserves this edition.</p>
               <strong id="recordPrivacy" hidden>Watchlist is active. Its symbols will be included in this record.</strong>
               <div class="ruleActions">
                 <button id="recordDownload" class="primary">Download record</button>
                 <button id="recordSource">Download source</button>
               </div>
+              <p>Choose a saved record and its original source JSON together, or just the record if the loaded source is identical. Replay stays in this browser and leaves the current screen unchanged.</p>
+              <div class="ruleActions">
+                <button id="replayRecord">Choose replay files</button>
+                <input id="replayFiles" type="file" multiple accept=".json,application/json" hidden />
+                <button id="clearReplay" disabled>Clear replay</button>
+              </div>
+              <div id="replayStatus" role="status"></div>
+              <div id="replayResults"></div>
               <div id="recordStatus" role="status"></div>
               <p>From the project folder run <code>python3 verify_screen.py record.json source.json</code> using your downloaded filenames.
               Check the source against a trusted copy. <a href="https://github.com/Mantrapatel/Patel-Stock-Universe/blob/main/verify_screen.py" target="_blank" rel="noopener">View Python verifier ↗</a></p>
