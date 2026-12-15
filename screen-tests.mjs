@@ -230,3 +230,18 @@ test("Peer coverage separates missing metrics, sector moves, ticker loss and iss
   ].sort());
   assert.equal(context.rankChanges(a,a,a,a,"draw")[0].peerNotes.length,0);
 });
+
+test("Peer chart requests use the loaded listing and exclude ambiguous or unrelated gaps",()=>{
+  const a = Array.from({length:8},(_,i)=>({symbol:"P"+i,issuer:String(i+1),sector:"A",draw:i,margin:i}));
+  const b = a.map(r=>({...r}));
+  a[1].priorHistory={revision:"untrusted"};
+  b[1]={...b[1],draw:null,margin:null,issuer:"002",priorHistory:{revision:"loaded"}};
+  const peers = (key="draw")=>context.rankChanges(a,b,[a[0]],[b[0]],key)[0].historyPeers;
+  assert.equal(peers()[0],b[1]);
+  assert.equal(peers("margin").length,0);
+  const original = b[1];
+  for (const patch of [{issuer:"0"},{issuer:"99"},{sector:"B"},{bars:[[1,2]]},{priorHistory:null}]) {
+    b[1]={...original,...patch};
+    assert.equal(peers().length,0);
+  }
+});

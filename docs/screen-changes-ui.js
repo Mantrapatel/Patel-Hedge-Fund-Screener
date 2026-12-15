@@ -31,7 +31,7 @@ const screenHistory = (() => {
   }
 
   // This view never uses an uploaded baseline or modifies the current screen.
-  function priorChart(row) {
+  function priorChart(row,peer=false) {
     const ref = row.priorHistory;
     if (!ref || !/^[a-f0-9]{40}$/.test(ref.revision) || !/^[a-f0-9]{64}$/.test(ref.sha256) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(ref.asOf) || ref.asOf >= edition.asOf)
@@ -40,12 +40,12 @@ const screenHistory = (() => {
     const host = el("section",null,"priorChart");
     const status = el("small");
     status.setAttribute("role","status");
-    const show = button("Inspect history through "+ref.asOf, async () => {
+    const show = button((peer ? row.symbol+" · Published history through " : "Inspect history through ")+ref.asOf, async () => {
       show.disabled = true;
       status.textContent = "Checking published history…";
       try {
         const {source} = await readSource(null,url,ref.sha256);
-        if (!host.isConnected || current !== row) return;
+        if (!host.isConnected || (peer ? !data.includes(row) : current !== row)) return;
         const prior = source.rows.find(r=>r.symbol === row.symbol);
         if (!prior?.bars || source.asOf !== ref.asOf || source.asOf >= edition.asOf ||
             !Number(row.issuer) ||
@@ -166,6 +166,7 @@ const screenHistory = (() => {
         row.append(el("b",item.symbol),el("span",savedScreen && item.status==="Baseline only" ? "Saved only" : item.status),el("span",item.name),
           el("small",item.reasons.join(" / ")));
         group.append(row);
+        for (const peer of item.historyPeers || []) group.append(priorChart(peer,true));
       }
       box.append(group);
     }
@@ -208,6 +209,7 @@ const screenHistory = (() => {
         track("Saved",saved);
         track("Loaded",loaded);
         for (const note of peerNotes) result.append(el("p",note,"peerChange"));
+        for (const peer of rows[ticker.selectedIndex].historyPeers) result.append(priorChart(peer,true));
         result.append(el("strong","Shared peers only"));
         if (fixedSaved && fixedLoaded) {
           track("Saved",fixedSaved);

@@ -23,7 +23,7 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
   // A changed percentile rule may depend on which listings have measurements.
   // Keep actual membership intact and retest only that rule with shared peers.
   const comparisons = new Map();
-  function crossing(a,b,rule) {
+  function crossing(a,b,rule,historyPeers) {
     if (a.sector!==b.sector) return "Sector changed · shared comparison withheld";
     const key = rule.key.slice(0,-4);
     if (!comparisons.has(key)) {
@@ -33,6 +33,7 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
     }
     const pair = comparisons.get(key)?.get(a.symbol);
     if (!pair) return "Shared comparison unavailable";
+    for (const peer of pair.historyPeers) historyPeers.add(peer);
     const {saved,loaded,fixedSaved:first,fixedLoaded:last} = pair;
     const [,unit,scale=1] = screenFactors.get(key);
     const value = row=>(row[key]/scale).toLocaleString("en-US",{maximumSignificantDigits:7})+unit;
@@ -45,6 +46,7 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
   }
   function explain(a,b) {
     const reasons = [];
+    const historyPeers = new Set();
     let missing = false, rankCrossing = false;
     if (["priced","unpriced"].includes(controls.trend) && !!a.bars !== !!b.bars) {
       reasons.push(b.bars ? "Price history became available" : "Price history became unavailable");
@@ -58,7 +60,7 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
       reasons.push(name+" "+screenOperators.get(rule.op)[0]+" "+rule.value+unit+" · "+show(x)+" → "+show(y));
       if (rule.key.endsWith("Rank") && x!==null && y!==null) {
         rankCrossing = true;
-        reasons.push(crossing(a,b,rule));
+        reasons.push(crossing(a,b,rule,historyPeers));
       }
       missing ||= x === null || y === null;
     }
@@ -73,7 +75,7 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
       reasons.push("Company posts · "+(a.roomCheck?.state || "uncovered")+" → "+(b.roomCheck?.state || "uncovered"));
       missing = true;
     }
-    return {missing,reasons,rankCrossing};
+    return {missing,reasons,rankCrossing,historyPeers};
   }
   for (const symbol of [...new Set([...was,...now])].sort()) {
     const a = older.get(symbol), b = newer.get(symbol);
@@ -97,8 +99,9 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
       if (reasons.length) changes.revised.push({...item,reasons});
       continue;
     }
-    const {missing,reasons,rankCrossing} = explain(a,b);
+    const {missing,reasons,rankCrossing,historyPeers} = explain(a,b);
     if (rankCrossing) item.rankCrossing = true;
+    if (historyPeers.size) item.historyPeers = [...historyPeers];
     const bucket = missing ? "coverage" : now.has(symbol) ? "entered" : "exited";
     changes[bucket].push({...item,reasons:reasons.length ? reasons : ["Search scope changed"]});
   }
@@ -118,7 +121,7 @@ function rankChanges(before,after,left,right,key) {
   }
   // Every target is shared, so one exclusion list applies to its whole sector.
   const shared = new Set(pairs.map(([a])=>a.symbol));
-  const notes = new Map();
+  const notes = new Map(), historyBySector = new Map();
   function recordPeers(rows,other,side,opposite) {
     for (const row of rows) {
       if (shared.has(row.symbol) || !row.sector || !Number.isFinite(row[key])) continue;
@@ -127,6 +130,14 @@ function rankChanges(before,after,left,right,key) {
         !comparisonIssuer(row) || !comparisonIssuer(match) ? "issuer unverified" :
         comparisonIssuer(row)!==comparisonIssuer(match) ? "different issuer" :
         row.sector!==match.sector ? "different sector" : "value missing in "+opposite;
+      // Only loaded edition references can open charts. Never use an uploaded URL.
+      if (rows===before && ["move","vol","gap","draw"].includes(key) &&
+          match?.priorHistory && !match.bars && !Number.isFinite(match[key]) &&
+          match.sector===row.sector && comparisonIssuer(row) &&
+          comparisonIssuer(row)===comparisonIssuer(match)) {
+        if (!historyBySector.has(row.sector)) historyBySector.set(row.sector,[]);
+        historyBySector.get(row.sector).push(match);
+      }
       if (!notes.has(row.sector)) notes.set(row.sector,new Map());
       const sector = notes.get(row.sector);
       const label = side+" ("+reason+")";
@@ -145,7 +156,8 @@ function rankChanges(before,after,left,right,key) {
     if (!was.has(a.symbol) || !now.has(a.symbol)) continue;
     const saved = peerSummary(before,a,key), loaded = peerSummary(after,b,key);
     if (!saved || !loaded) continue;
-    results.push({a,b,saved,loaded,peerNotes:peerNotes.get(a.sector) || [],delta:loaded.rank-saved.rank,
+    results.push({a,b,saved,loaded,historyPeers:historyBySector.get(a.sector) || [],
+      peerNotes:peerNotes.get(a.sector) || [],delta:loaded.rank-saved.rank,
       fixedSaved:peerSummary(first,a,key),fixedLoaded:peerSummary(second,b,key)});
   }
   return results.sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta) || x.a.symbol.localeCompare(y.a.symbol));

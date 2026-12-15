@@ -980,7 +980,7 @@ const fs = require("fs");
     };
     await compareRecord(pricedRevision,r=>!!r.bars);
     await click(".replayChanges .rankChanges > summary");
-    const picks = p.locator(".rankChanges select");
+    const picks = p.locator(".rankChanges > label > select");
     await picks.first().selectOption("draw");
     for (const symbol of ["AKAM","COST","MSFT"]) {
       await picks.last().selectOption(symbol);
@@ -999,10 +999,29 @@ const fs = require("fs");
       const notes = await p.locator(".rankResult .peerChange").allTextContents();
       assert.deepEqual(notes.filter(note=>note.startsWith("Prior peers only (value missing in loaded edition)")),
         priorMissing.length?["Prior peers only (value missing in loaded edition) · "+priorMissing.map(r=>r.symbol).sort().join(", ")]:[]);
+      const candidates = priorMissing.map(r=>security(r.symbol)).filter(r=>!r.bars && r.priorHistory);
+      const charts = p.locator(".rankResult .priorChart");
+      assert.equal(await charts.count(),candidates.length);
+      if (symbol==="COST" && candidates.length) {
+        const peer = candidates[0], history = charts.first();
+        const open = history.locator(":scope > button");
+        assert.ok((await open.innerText()).startsWith(peer.symbol+" ·"));
+        await p.route(priorURL(peer),r=>r.fulfill({json:edition}),{times:1});
+        await open.click();
+        await history.locator("small:text('could not be verified')").waitFor();
+        assert.equal(await history.locator("svg").count(),0);
+        await open.click();
+        await history.locator("svg").waitFor();
+        assert.equal(await history.locator("svg").getAttribute("aria-label"),peer.symbol+" price with dotted SMA5");
+        assert.ok((await history.innerText()).includes(peer.priorHistory.asOf));
+        assert.equal(await p.inputValue("#query"),"MSFT");
+        assert.equal(await picks.last().inputValue(),"COST");
+      }
       assert.ok((await p.innerText(".rankResult h4")).startsWith(symbol));
       assert.equal(await title(),"MSFT");
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }
+    assert.equal(await p.locator(".rankResult .priorChart svg").count(),0);
     const category = key=>p.locator('.replayChanges [data-change="'+key+'"] .changeRow b').allTextContents();
     const lost = gaps.filter(r=>later.rows.some(a=>a.symbol===r.symbol && Number(a.issuer)===Number(r.issuer) && a.bars));
     for (const row of lost) assert.ok((await category("coverage")).includes(row.symbol));
