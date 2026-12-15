@@ -177,3 +177,25 @@ test("Price release must cover the regular close in New York across DST", () => 
     assert.throws(() => check("2026-11-25", bad));
   assert.throws(() => check("2026-12-12", "2026-12-14T18:54:18Z"));
 });
+
+test("Scheduled close gap follows Eastern time, DST, holidays and short days",()=>{
+  const scope = {location:{search:""},URLSearchParams};
+  vm.runInNewContext(fs.readFileSync("docs/edition.js","utf8"),scope);
+  const gap = (day,time)=>scope.closeGap(day,Date.parse(time));
+  for (const [day,time,expected] of [
+    ["2026-12-11","2026-12-14T20:59:59Z",0],
+    ["2026-12-11","2026-12-14T21:00:00Z",1],
+    ["2026-12-11","2026-12-15T21:00:00Z",2],
+    ["2026-07-02","2026-07-06T19:59:59Z",0],
+    ["2026-07-02","2026-07-06T20:00:00Z",1],
+    ["2026-11-25","2026-11-27T17:59:59Z",0],
+    ["2026-11-25","2026-11-27T18:00:00Z",1],
+    ["2026-12-23","2026-12-26T00:00:00Z",1],
+    ["2026-12-31","2027-01-04T17:00:00Z",0],
+    ["2027-12-30","2028-01-01T00:00:00Z",1],
+    ["2028-06-30","2028-07-03T17:00:00Z",1],
+  ]) assert.equal(gap(day,time).missing,expected,time);
+  assert.equal(gap("2026-12-11","2026-12-15T16:00:00Z").latest,"2026-12-14");
+  assert.equal(gap("2028-12-29","2029-01-02T22:00:00Z"),null);
+  assert.throws(()=>scope.verifyPriceTime("2026-12-25","2026-12-26T21:00:00Z",Date.parse("2026-12-27")));
+});

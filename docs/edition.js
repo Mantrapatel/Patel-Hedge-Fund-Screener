@@ -59,7 +59,7 @@ function verifyPriceTime(day, updated, now = Date.now()) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z$/.test(updated) ||
       !Number.isFinite(release) || release > now ||
       new Date(release).toISOString().slice(0,19) !== updated.slice(0,19) ||
-      date.toISOString().slice(0,10) !== day || [0,6].includes(date.getUTCDay()) ||
+      marketHolidays.has(day) || date.toISOString().slice(0,10) !== day || [0,6].includes(date.getUTCDay()) ||
       releaseClock(release) < day + " 16:00")
     throw Error("Price publication does not support this close");
 }
@@ -155,23 +155,10 @@ function showEdition(snapshot) {
     return;
   }
   const { asOf, sources, rows } = snapshot;
-  const lag = (Date.now() - Date.parse(asOf + "T20:00:00Z")) / 86400000;
-  stamp.textContent = (lag > 4 ? "STALE · " : "EOD · ") + asOf;
-  if (lag > 4) stamp.classList.add("stale");
   const info = el("details");
-  info.append(
-    el(
-      "summary",
-      (lag > 4 ? "Delayed snapshot · " : "") +
-        "Daily close · " +
-        asOf +
-        " · " +
-        rows.filter((r) => r.bars).length +
-        "/" +
-        rows.length +
-        " priced · Sources",
-    ),
-  );
+  const summary = el("summary");
+  info.append(summary);
+  watchClose(snapshot, stamp, info, summary);
   const publication = releaseClock(Date.parse(sources.prices.updated));
   info.append(el("p", "Prices through " + asOf + " · File published " + publication +
     " ET. The file date can advance before a new close is available.", "price-clock"));
@@ -207,4 +194,102 @@ function showEdition(snapshot) {
   );
   $("news").setAttribute("aria-label", "Company posts and SEC activity");
   $("restore").textContent = "Return to daily prices";
+}
+
+// NYSE core equity calendar, checked Dec 15, 2026. No extrapolation beyond
+// the published schedule. This clock measures expected closes, not feed health.
+const marketHolidays = new Set([
+  "2026-01-01","2026-01-19","2026-02-16","2026-04-03","2026-05-25",
+  "2026-06-19","2026-07-03","2026-09-07","2026-11-26","2026-12-25",
+  "2027-01-01","2027-01-18","2027-02-15","2027-03-26","2027-05-31",
+  "2027-06-18","2027-07-05","2027-09-06","2027-11-25","2027-12-24",
+  "2028-01-17","2028-02-21","2028-04-14","2028-05-29","2028-06-19",
+  "2028-07-04","2028-09-04","2028-11-23","2028-12-25",
+]);
+const shortSessions = new Set(["2026-11-27","2026-12-24","2027-11-26","2028-07-03","2028-11-24"]);
+
+function closeGap(asOf, now = Date.now()) {
+  const [today, time] = releaseClock(now).split(" ");
+  if (asOf < "2026-01-01" || today > "2028-12-31" || asOf > today) return null;
+  let latest = asOf, missing = 0;
+  const end = Date.parse(today+"T00:00:00Z");
+  for (let t = Date.parse(asOf+"T00:00:00Z"); t <= end; t += 86400000) {
+    const date = new Date(t);
+    const key = date.toISOString().slice(0,10);
+    if ([0,6].includes(date.getUTCDay()) || marketHolidays.has(key) ||
+        (key === today && time < (shortSessions.has(key) ? "13:00" : "16:00"))) {
+      if (key === asOf) return null;
+      continue;
+    }
+    if (key !== asOf) missing++;
+    latest = key;
+  }
+  return {latest, missing};
+}
+
+function watchClose(snapshot, stamp, info, summary) {
+  const {asOf, rows} = snapshot;
+  const coverage = rows.filter(r=>r.bars).length+"/"+rows.length+" priced · Sources";
+  const clock = el("p");
+  const status = el("span");
+  status.setAttribute("role","status");
+  let running = false, last = Date.now(), ahead = false;
+  const check = button("Check for newer close",()=>probe());
+  info.append(clock,link("NYSE trading calendar","https://www.nyse.com/trade/hours-calendars"),
+    el("p","While this tab is visible and prices are behind, it checks the published snapshot every 30 minutes. Unexpected market closures may affect the estimate."),
+    check,status);
+  function paint() {
+    const gap = closeGap(asOf);
+    const behind = !gap || gap.missing > 0;
+    stamp.classList.toggle("stale",behind);
+    stamp.textContent = (!gap ? "DATE · " : behind ? "LAG · " : "EOD · ")+asOf;
+    const label = !gap ? "Schedule unknown" : gap.missing ?
+      gap.missing+" session"+(gap.missing===1?"":"s")+" behind" : "Daily close";
+    summary.textContent = label+" · "+asOf+" · "+coverage;
+    summary.classList.toggle("behind",behind);
+    clock.textContent = gap ? "Latest scheduled NYSE close · "+gap.latest+
+      " · Based on New York time and your device clock." : "Session count unavailable. Check the exchange calendar.";
+    return behind;
+  }
+  async function probe() {
+    if (running || ahead || edition !== snapshot) return;
+    last = Date.now();
+    running = check.disabled = true;
+    status.textContent = "Checking…";
+    try {
+      const res = await fetch("./daily.json",{cache:"no-cache",signal:AbortSignal.timeout(20000)});
+      if (!res.ok) throw Error();
+      const next = await res.json();
+      verifyEdition(next);
+      if (next.asOf < asOf || Date.parse(next.sources.prices.updated) <
+          Date.parse(snapshot.sources.prices.updated)) throw Error();
+      if (next.asOf === asOf) {
+        status.textContent = "No newer close published · Checked "+releaseClock(Date.now())+" ET";
+      } else {
+        ahead = true;
+        check.hidden = true;
+        status.textContent = "This tab keeps your current research.";
+        const open = el("a","Open "+next.asOf+" close in a new tab ↗");
+        open.href = "./";
+        open.target = "_blank";
+        open.rel = "noopener";
+        info.after(open);
+      }
+    } catch {
+      status.textContent = "Could not verify the update. Still showing "+asOf+".";
+    } finally {
+      running = check.disabled = false;
+    }
+  }
+  function tick() {
+    if (edition !== snapshot || !info.isConnected) {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange",tick);
+      return;
+    }
+    if (!document.hidden && paint() && Date.now()-last >= 1800000) probe();
+  }
+  paint();
+  const timer = setInterval(tick,60000);
+  document.addEventListener("visibilitychange",tick);
 }

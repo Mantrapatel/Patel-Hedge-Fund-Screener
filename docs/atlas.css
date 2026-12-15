@@ -551,3 +551,7 @@ form { float: right }
 .formResult { color: var(--fade); font: 12px/1.5 var(--mono); overflow-wrap: anywhere }
 .formResult.same { color: var(--mint) }
 .formResult.different { color: var(--violet); font-weight: 650 }
+
+#edition summary.behind { color: var(--violet); font-weight: 650 }
+#edition [role=status] { display: block; margin-block: 8px; line-height: 1.45 }
+#edition button { min-height: 44px }

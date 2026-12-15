@@ -56,6 +56,17 @@ const fs = require("fs");
     assert.ok(!(await p.innerText(".study details p")).includes("AVGO"));
     assert.ok((await p.innerText("#edition")).includes(edition.asOf));
     await p.click("#edition summary");
+    const checkClose = "#edition button";
+    const selectedAtCheck = await title();
+    await click(checkClose);
+    await p.waitForSelector("#edition [role=status]:text('No newer close')");
+    assert.equal(await title(),selectedAtCheck);
+    await p.route("**/daily.json", r=>r.fulfill({json:{rows:[]}}), {times:1});
+    await click(checkClose);
+    await p.waitForSelector("#edition [role=status]:text('Could not verify')");
+    assert.equal(await title(),selectedAtCheck);
+    assert.equal(await p.locator("#edition > a[target=_blank]").count(),0);
+    assert.match(await p.innerText("#edition"),/Latest scheduled NYSE close|Session count unavailable/);
     const history = p.locator('#edition a[href$="/actions/workflows/daily-market.yml"]');
     assert.ok(await history.isVisible());
     const clockText = await p.innerText("#edition .price-clock");
@@ -728,8 +739,35 @@ const fs = require("fs");
       (await p.innerText(".brand")).trim(),
       "Patel Stock Universe",
     );
+    // Simulate an older open tab with the last session removed from real bars.
+    const older = structuredClone(edition);
+    older.asOf = older.rows.find(r=>r.bars).bars.at(-2)[0];
+    for (const row of older.rows) {
+      if (!row.bars) continue;
+      row.bars.pop();
+      row.close = row.bars.at(-1)[1];
+      row.sma = row.bars.slice(-5).reduce((sum,b)=>sum+b[1],0)/5;
+      row.move = row.close/row.bars.at(-2)[1]-1;
+      row.gap = row.close/row.sma-1;
+    }
+    await p.clock.install();
+    await p.route("**/daily.json",r=>r.fulfill({json:older}),{times:1});
+    await p.reload();
+    await p.waitForSelector("#detail h2");
+    await p.fill("#query","MSFT");
+    assert.equal(await title(),"MSFT");
+    assert.match(await p.innerText("#edition summary"),/sessions? behind/);
+    const available = p.locator("#edition > a[target=_blank]");
+    await p.clock.fastForward(31*60000);
+    await available.waitFor();
+    assert.ok((await available.innerText()).includes(edition.asOf));
+    assert.equal(new URL(await available.evaluate(a=>a.href)).pathname,new URL(url).pathname);
+    assert.equal(await title(),"MSFT");
+    assert.equal(await p.inputValue("#query"),"MSFT");
+    assert.ok((await p.innerText("#detail")).includes(older.asOf));
     await p.goto(url + "?archive=1");
     await p.waitForSelector("#detail h2");
+    assert.equal(await p.locator("#edition button").count(),0);
     assert.match(await p.innerText("#edition"), /Oct 5/);
     assert.equal(await history.count(), 0);
     assert.equal(await p.locator("#changePanel").isVisible(),false);
