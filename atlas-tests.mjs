@@ -199,3 +199,38 @@ test("Scheduled close gap follows Eastern time, DST, holidays and short days",()
   assert.equal(gap("2028-12-29","2029-01-02T22:00:00Z"),null);
   assert.throws(()=>scope.verifyPriceTime("2026-12-25","2026-12-26T21:00:00Z",Date.parse("2026-12-27")));
 });
+
+test("Price updates separate same-day revisions, coverage and issuer changes",()=>{
+  const scope = {module:{exports:{}}, location:{search:""}, URLSearchParams};
+  for (const name of ["portfolio","edition"])
+    vm.runInNewContext(fs.readFileSync("docs/"+name+".js","utf8"),scope);
+  const change = scope.publishedPriceChange;
+  const old = JSON.parse(fs.readFileSync("docs/daily.json"));
+  old.rows = old.rows.filter(r=>r.bars).slice(0,5);
+  const next = structuredClone(old);
+  const price = next.sources.prices;
+  price.url = price.url.replace(/\d+$/,n=>String(Number(n)+1));
+  price.updated = new Date(Date.parse(price.updated)+60000).toISOString();
+  price.sha256 = "b".repeat(64);
+  assert.equal(change(old,old),null);
+  assert.match(change(old,next).message,/No changes/);
+  const [revised,gained,lost,changed,removed] = next.rows;
+  revised.bars[2][1] += 1;
+  delete old.rows[1].bars;
+  delete lost.bars;
+  changed.issuer = "999999999";
+  next.rows.pop();
+  const result = change(old,next);
+  assert.equal(result.kind,"revision");
+  for (const [label,symbol] of [["Revised history",revised.symbol],
+    ["Coverage gained",gained.symbol],["Coverage lost",lost.symbol],
+    ["Unmatched listings",[changed.symbol,removed.symbol].sort().join(", ")]])
+    assert.ok(result.message.includes(label+" ("+(label==="Unmatched listings"?2:1)+") · "+symbol));
+  assert.throws(()=>change(next,old));
+  for(const edit of [p=>p.sha256="a".repeat(64),p=>p.updated=price.updated,
+    p=>p.url="https://invalid.example/1"]) {
+    const bad=structuredClone(old);
+    edit(bad.sources.prices);
+    assert.throws(()=>change(old,bad));
+  }
+});

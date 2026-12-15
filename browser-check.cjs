@@ -879,6 +879,27 @@ const fs = require("fs");
     await p.getByText(/Your basket is unchanged/).waitFor();
     assert.equal(await p.locator(".weightPreview").count(),0);
     assert.match(await p.innerText("#compare"),/AAPL.*SRE/);
+    // Two genuine releases cover Dec 11. An update must preserve the active screen.
+    await p.route("**/daily.json",r=>r.fulfill({json:priorEdition}),{times:1});
+    await p.reload();
+    await p.waitForSelector("#detail h2");
+    await p.fill("#query","SRE");
+    await click("#edition summary");
+    await p.route("**/daily.json",r=>r.fulfill({json:later}),{times:1});
+    await click(checkClose);
+    await p.waitForFunction(()=>!document.querySelector("#edition button").disabled);
+    const updateText = await p.innerText("#edition [role=status]");
+    assert.match(updateText,/v258 → v259/);
+    assert.match(updateText,/DOC, O, SRE/);
+    assert.match(await p.innerText("#edition > a[target=_blank]"),/revision/);
+    assert.equal(await title(),"SRE");
+    assert.equal(await p.getAttribute("#detail a:text('Price source')","href"),priorEdition.sources.prices.url);
+    await p.fill("#query","AAPL");
+    await p.route("**/daily.json",r=>r.fulfill({status:503}),{times:1});
+    await click(checkClose);
+    await p.waitForSelector("#edition [role=status]:text('Could not verify')");
+    assert.equal(await p.locator("#edition > a[target=_blank]").count(),0);
+    assert.equal(await title(),"AAPL");
     // Simulate an older open tab with the last session removed from real bars.
     const older = structuredClone(edition);
     older.asOf = older.rows.find(r=>r.bars).bars.at(-2)[0];

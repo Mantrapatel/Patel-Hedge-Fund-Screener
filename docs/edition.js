@@ -232,16 +232,54 @@ function closeGap(asOf, now = Date.now()) {
   return {latest, missing};
 }
 
+// Compare published daily editions without changing the active cohort or chart.
+function publishedPriceChange(snapshot,next) {
+  const before = snapshot.sources.prices, after = next.sources.prices;
+  const from = priceVersion(before.url), to = priceVersion(after.url);
+  const published = Date.parse(after.updated), loaded = Date.parse(before.updated);
+  if (next.asOf < snapshot.asOf || to < from || !Number.isFinite(published) ||
+      !Number.isFinite(loaded) || !/^[a-f0-9]{64}$/.test(after.sha256) ||
+      (to === from ? published !== loaded || after.sha256 !== before.sha256 : published <= loaded))
+    throw Error("Inconsistent price release");
+  if (next.asOf > snapshot.asOf) return {kind:"close",label:next.asOf+" close"};
+  if (to === from) return null;
+
+  const old = new Map(snapshot.rows.map(row=>[row.symbol,row]));
+  const revised = [], gained = [], lost = [], unmatched = [];
+  for (const row of next.rows) {
+    const prior = old.get(row.symbol);
+    old.delete(row.symbol);
+    if (!prior || !Number(row.issuer) ||
+        String(row.issuer).replace(/^0+/,"") !== String(prior.issuer).replace(/^0+/,"")) {
+      unmatched.push(row.symbol);
+    } else if (!prior.bars && row.bars) gained.push(row.symbol);
+    else if (prior.bars && !row.bars) lost.push(row.symbol);
+    else if (row.bars && JSON.stringify(prior.bars)!==JSON.stringify(row.bars))
+      revised.push(row.symbol);
+  }
+  unmatched.push(...old.keys());
+  const notes = [];
+  for (const [label,symbols] of [["Revised history",revised],["Coverage gained",gained],
+      ["Coverage lost",lost],["Unmatched listings",unmatched]]) {
+    if (!symbols.length) continue;
+    const extra = symbols.length > 8 ? " +"+(symbols.length-8)+" more" : "";
+    notes.push(label+" ("+symbols.length+") · "+symbols.sort().slice(0,8).join(", ")+extra);
+  }
+  return {kind:"revision",label:next.asOf+" revision v"+to,
+    message:"Same close date · v"+from+" → v"+to+" · "+
+      (notes.join(" / ") || "No changes to the displayed price histories.")};
+}
+
 function watchClose(snapshot, stamp, info, summary) {
   const {asOf, rows} = snapshot;
   const coverage = rows.filter(r=>r.bars).length+"/"+rows.length+" priced · Sources";
   const clock = el("p");
   const status = el("span");
   status.setAttribute("role","status");
-  let running = false, last = Date.now(), ahead = false;
-  const check = button("Check for newer close",()=>probe());
+  let running = false, last = Date.now(), notice;
+  const check = button("Check for price updates",()=>probe());
   info.append(clock,link("NYSE trading calendar","https://www.nyse.com/trade/hours-calendars"),
-    el("p","While this tab is visible and prices are behind, it checks the published snapshot every 30 minutes. Unexpected market closures may affect the estimate."),
+    el("p","Visible tabs check for new closes and revised price files every 30 minutes. Unexpected market closures may affect the estimate."),
     check,status);
   function paint() {
     const gap = closeGap(asOf);
@@ -254,10 +292,9 @@ function watchClose(snapshot, stamp, info, summary) {
     summary.classList.toggle("behind",behind);
     clock.textContent = gap ? "Latest scheduled NYSE close · "+gap.latest+
       " · Based on New York time and your device clock." : "Session count unavailable. Check the exchange calendar.";
-    return behind;
   }
   async function probe() {
-    if (running || ahead || edition !== snapshot) return;
+    if (running || edition !== snapshot) return;
     last = Date.now();
     running = check.disabled = true;
     status.textContent = "Checking…";
@@ -266,21 +303,21 @@ function watchClose(snapshot, stamp, info, summary) {
       if (!res.ok) throw Error();
       const next = await res.json();
       verifyEdition(next);
-      if (next.asOf < asOf || Date.parse(next.sources.prices.updated) <
-          Date.parse(snapshot.sources.prices.updated)) throw Error();
-      if (next.asOf === asOf) {
-        status.textContent = "No newer close published · Checked "+releaseClock(Date.now())+" ET";
+      const change = publishedPriceChange(snapshot,next);
+      notice?.remove();
+      if (!change) {
+        status.textContent = "No newer close or price version · Checked "+releaseClock(Date.now())+" ET";
       } else {
-        ahead = true;
-        check.hidden = true;
-        status.textContent = "This tab keeps your current research.";
-        const open = el("a","Open "+next.asOf+" close in a new tab ↗");
-        open.href = "./";
-        open.target = "_blank";
-        open.rel = "noopener";
-        info.after(open);
+        status.textContent = (change.message ? change.message+" " : "")+
+          "This tab keeps your current research.";
+        notice = el("a","Open "+change.label+" in a new tab ↗");
+        notice.href = "./";
+        notice.target = "_blank";
+        notice.rel = "noopener";
+        info.after(notice);
       }
     } catch {
+      notice?.remove();
       status.textContent = "Could not verify the update. Still showing "+asOf+".";
     } finally {
       running = check.disabled = false;
@@ -292,7 +329,9 @@ function watchClose(snapshot, stamp, info, summary) {
       document.removeEventListener("visibilitychange",tick);
       return;
     }
-    if (!document.hidden && paint() && Date.now()-last >= 1800000) probe();
+    if (document.hidden) return;
+    paint();
+    if (Date.now()-last >= 1800000) probe();
   }
   paint();
   const timer = setInterval(tick,60000);
