@@ -30,10 +30,40 @@ function reopenPortfolio(text, snapshot, source) {
 }
 
 // A prior report can propose weights only. Its history never feeds the current model.
-function earlierWeights(text, snapshot) {
+function priceVersion(url) {
+  const prefix = "https://www.kaggle.com/datasets/darkmatternet/s-and-p-500-stocks-25-years-of-data-updated-daily/versions/";
+  if (typeof url !== "string" || !url.startsWith(prefix)) throw Error("source");
+  const id = url.slice(prefix.length);
+  if (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id))) throw Error("source");
+  return Number(id);
+}
+
+function priceRevision(file, snapshot, items) {
+  const from = priceVersion(file.holdings[0].source);
+  const to = priceVersion(snapshot.sources.prices.url);
+  if (from >= to) throw Error("source");
+  const notes = items.map((row,i)=>{
+    const saved = file.holdings[i];
+    if (priceVersion(saved.source) !== from || saved.name !== row.name) throw Error("identity");
+    if (!row.bars) return "No price history";
+    if (row.source !== snapshot.sources.prices.url) throw Error("source");
+    const values = new Map(row.bars);
+    const overlap = saved.bars.filter(([day])=>values.has(day));
+    const changed = overlap.filter(([day,value])=>values.get(day)!==value);
+    const differences = [];
+    if (changed.length) differences.push((changed.length===1 ? "1 close differs" : changed.length+" closes differ")+
+      " · Latest "+changed.at(-1)[0]);
+    if (overlap.length !== row.bars.length || overlap.length !== saved.bars.length)
+      differences.push("Different date coverage");
+    return differences.join(" · ") || "Identical close history";
+  });
+  return {from,to,notes};
+}
+
+function earlierWeights(text, snapshot, allowRevision = false) {
   const file = JSON.parse(text);
   if (file?.edition !== "daily" || typeof file.asOf !== "string" ||
-      !/^\d{4}-\d{2}-\d{2}$/.test(file.asOf) || file.asOf >= snapshot.asOf ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(file.asOf) || file.asOf > snapshot.asOf || (!allowRevision && file.asOf === snapshot.asOf) ||
       !Array.isArray(file.holdings) || !file.holdings.length || file.holdings.length > 4)
     throw Error("edition");
   const date = new Date(file.asOf+"T00:00:00Z");
@@ -41,6 +71,9 @@ function earlierWeights(text, snapshot) {
       [0,6].includes(date.getUTCDay())) throw Error("format");
   for (const h of file.holdings) {
     if (!Array.isArray(h?.bars) || h.bars.length > 60 || h.bars.at(-1)?.[0] !== file.asOf ||
+        h.bars.some(bar=>!Array.isArray(bar) || bar.length!==2 ||
+          typeof bar[0]!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(bar[0]) ||
+          new Date(bar[0]+"T00:00:00Z").toISOString().slice(0,10)!==bar[0]) ||
         typeof h.issuer !== "string" || !/^\d{1,10}$/.test(h.issuer) || !Number(h.issuer))
       throw Error("format");
   }
@@ -52,7 +85,8 @@ function earlierWeights(text, snapshot) {
       throw Error("identity");
     return row;
   });
-  return {items, weights, asOf:file.asOf};
+  const revision = file.asOf === snapshot.asOf ? priceRevision(file,snapshot,items) : null;
+  return {items, weights, asOf:file.asOf, revision};
 }
 
 function applyHoldings(items, weights) {
@@ -66,13 +100,14 @@ function applyHoldings(items, weights) {
 }
 
 function previewWeights(text, revision, status) {
-  const {items,weights,asOf} = earlierWeights(text,edition);
-  status.replaceChildren(el("strong","Reuse weights · "+asOf+" → "+edition.asOf),
+  const {items,weights,asOf,revision:change} = earlierWeights(text,edition,true);
+  const label = change ? asOf+" · File v"+change.from+" → Loaded v"+change.to : asOf+" → "+edition.asOf;
+  status.replaceChildren(el("strong","Reuse weights · "+label),
     el("p","This replaces the pinned basket. Only relative weights carry over. The original file is unverified."));
   items.forEach((row,i)=>{
     const line = el("div",null,"weightPreview");
     line.append(el("b",row.symbol+" · "+weights[i]+" units"),
-      el("span",row.bars ? "Prices available" : "No price history"));
+      el("span",change ? change.notes[i] : row.bars ? "Prices available" : "No price history"));
     status.append(line);
   });
   if (!basket(items,weights))
@@ -80,7 +115,7 @@ function previewWeights(text, revision, status) {
   status.append(button("Apply weights",()=>{
     if (revision !== portfolioRevision) return;
     applyHoldings(items,weights);
-    status.textContent = "Applied weights from "+asOf+" to "+edition.asOf+".";
+    status.textContent = "Applied weights · "+label+". Calculations use the loaded prices.";
   }),button("Cancel",()=>{
     if (revision === portfolioRevision) status.textContent = "Your basket is unchanged.";
   }));
@@ -130,7 +165,8 @@ if (typeof module !== "undefined") {
       const text = await file.text();
       if (revision !== portfolioRevision) return;
       const fileData = JSON.parse(text);
-      if (!archived && fileData?.edition === "daily" && fileData.asOf < edition.asOf) {
+      if (!archived && fileData?.edition === "daily" && (fileData.asOf < edition.asOf ||
+          (fileData.asOf === edition.asOf && fileData.holdings?.[0]?.source !== edition.sources.prices.url))) {
         previewWeights(text,revision,status);
         return;
       }

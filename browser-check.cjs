@@ -848,6 +848,37 @@ const fs = require("fs");
       (await p.innerText(".brand")).trim(),
       "Patel Stock Universe",
     );
+    // Real same-date releases. Use an isolated interception, never replace published data.
+    const released = await p.request.get("https://raw.githubusercontent.com/Mantrapatel/Patel-Stock-Universe/8196b0907373a340882174fe817238663027ca19/docs/daily.json");
+    assert.equal(require("node:crypto").createHash("sha256").update(await released.body()).digest("hex"),
+      "d71011ba0061243215159e866688ae04f2b1135658f5db394591b1acf2f4c495");
+    const later = await released.json();
+    await p.route("**/daily.json",r=>r.fulfill({json:later}),{times:1});
+    await p.reload();
+    await p.waitForSelector("#detail h2");
+    await click("#compareNav");
+    await p.selectOption("#addHolding","MSFT");
+    const originalRows = ["AAPL","SRE"].map(symbol=>priorEdition.rows.find(row=>row.symbol===symbol));
+    const revisionText = await p.evaluate(rows=>JSON.stringify(portfolioRecord(rows,[14,86],{asOf:"2026-12-11"},"daily")),originalRows);
+    const revisionFile = {name:"prior-version.json",mimeType:"application/json",buffer:Buffer.from(revisionText)};
+    await p.setInputFiles("#loadPortfolio",revisionFile);
+    await p.waitForSelector(".weightPreview");
+    assert.match(await p.innerText("#portfolioStatus"),/File v258 → Loaded v259/);
+    assert.match(await p.innerText("#portfolioStatus"),/Identical close history/);
+    assert.match(await p.innerText("#portfolioStatus"),/2 closes differ · Latest 2026-09-23/);
+    assert.match(await p.innerText("#compare"),/MSFT/);
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await click("#portfolioStatus button:first-of-type");
+    const revisedBasket = JSON.parse(fs.readFileSync(await saveReport("#savePortfolio"),"utf8"));
+    assert.equal(revisedBasket.holdings[1].source,later.sources.prices.url);
+    assert.deepEqual(revisedBasket.holdings[1].bars,later.rows.find(row=>row.symbol==="SRE").bars);
+    assert.deepEqual(revisedBasket.holdings.map(h=>h.weight),[14,86]);
+    const corrupt = JSON.parse(revisionText);
+    corrupt.model.change += 1;
+    await p.setInputFiles("#loadPortfolio",{...revisionFile,buffer:Buffer.from(JSON.stringify(corrupt))});
+    await p.getByText(/Your basket is unchanged/).waitFor();
+    assert.equal(await p.locator(".weightPreview").count(),0);
+    assert.match(await p.innerText("#compare"),/AAPL.*SRE/);
     // Simulate an older open tab with the last session removed from real bars.
     const older = structuredClone(edition);
     older.asOf = older.rows.find(r=>r.bars).bars.at(-2)[0];

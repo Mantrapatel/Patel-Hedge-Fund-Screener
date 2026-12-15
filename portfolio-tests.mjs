@@ -61,3 +61,27 @@ test("Earlier baskets propose weights only for the same issuer and listing",()=>
   assert.throws(()=>earlierWeights(JSON.stringify(record),past));
   assert.throws(()=>earlierWeights(JSON.stringify(record),{...now,rows:now.rows.slice(1)}));
 });
+
+test("Same date previews require one earlier price version and consistent report",()=>{
+  const {earlierWeights} = context.module.exports;
+  const daily = JSON.parse(fs.readFileSync("docs/daily.json"));
+  const rows = daily.rows.filter(r=>r.bars).slice(0,2);
+  const prior = structuredClone(rows);
+  for (const row of prior) row.source = row.source.replace(/\d+$/, "1");
+  const report = portfolioRecord(prior,[20,80],daily,"daily");
+  const preview = value=>earlierWeights(JSON.stringify(value),daily,true);
+  assert.throws(()=>reopenPortfolio(JSON.stringify(report),daily,"daily"));
+  const checked = preview(report);
+  assert.equal(checked.items[0],rows[0]);
+  assert.equal(checked.revision.notes[0],"Identical close history");
+  for (const edit of [
+    r=>r.holdings[0].issuer="9999999999",r=>r.holdings[0].name="Other",
+    r=>r.holdings[0].source="https://example.org/versions/1",
+    r=>r.holdings[1].source=rows[1].source,r=>r.model.path[1]+=1,
+    r=>r.holdings.forEach(h=>h.source=h.source.replace(/1$/,"99999999"))
+  ]) {
+    const bad=structuredClone(report);
+    edit(bad);
+    assert.throws(()=>preview(bad));
+  }
+});
