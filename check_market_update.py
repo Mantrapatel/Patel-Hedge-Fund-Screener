@@ -15,6 +15,7 @@ from pathlib import Path
 from refresh import API, PRICES, TARGET, fetch, require, release_time
 
 REPO = "Mantrapatel/Patel-Stock-Universe"
+SITE = "https://mantrapatel.github.io/Patel-Stock-Universe/"
 WORKFLOW = "daily-market.yml"
 PRICE_URL = "https://www.kaggle.com/datasets/" + PRICES + "/versions/"
 LICENSE = "CC0: Public Domain"
@@ -56,9 +57,25 @@ def decision(prices, provider, runs, now):
 def check_head():
     head = github("commits/main")["sha"]
     require(re.fullmatch("[a-f0-9]{40}", head), "Invalid main revision")
-    pages = github("pages/builds/latest")
-    require(pages["status"] == "built" and pages["commit"] == head,
+    # The legacy Pages build record can lag a successful Actions deployment.
+    deployments = github("deployments?environment=github-pages&per_page=1")
+    require(deployments and deployments[0]["sha"] == head and
+            deployments[0]["ref"] == "main" and deployments[0]["environment"] == "github-pages",
             "Wait for main and Pages to agree")
+    deployment_id = deployments[0]["id"]
+    require(type(deployment_id) is int and deployment_id > 0, "Invalid deployment ID")
+    statuses = github(f"deployments/{deployment_id}/statuses")
+    require(statuses and statuses[0]["state"] == "success" and
+            statuses[0]["environment"] == "github-pages" and statuses[0]["environment_url"] == SITE,
+            "Latest Pages deployment is not verified")
+    log = re.fullmatch(re.escape(f"https://github.com/{REPO}/actions/runs/") +
+                       r"([1-9][0-9]*)/job/[0-9]+", statuses[0]["log_url"])
+    require(log, "Unrecognized Pages deployment log")
+    run = github("actions/runs/" + log[1])
+    require(run["path"] == "dynamic/pages/pages-build-deployment" and
+            run["head_branch"] == "main" and run["head_sha"] == head and
+            run["status"] == "completed" and run["conclusion"] == "success",
+            "Pages workflow does not confirm main")
     return head
 
 
@@ -70,6 +87,8 @@ def check(dispatch=False):
         blob = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
         remote = github("contents/docs/daily.json?ref=" + head)
         require(blob == remote["sha"], "Local snapshot differs from deployed revision")
+        live = fetch(SITE + "daily.json", root / "live.json").read_bytes()
+        require(live == raw, "Live Pages snapshot differs from main")
         snapshot = json.loads(raw)
         provider = json.loads(fetch(API + "view/" + PRICES, root / "metadata.json").read_bytes())
     history_path = "actions/workflows/" + WORKFLOW + "/runs?branch=main&per_page=20"

@@ -25,6 +25,41 @@ class UpdateTests(unittest.TestCase):
                          lastUpdated="2026-12-15T20:30:00Z")
         self.run = dict(status="completed", conclusion="success", created_at="2026-12-15T12:00:00Z")
 
+    def test_verify_deployment(self):
+        head = "a" * 40
+        deploy = dict(id=1, sha=head, ref="main", environment="github-pages")
+        status = dict(state="success", environment="github-pages", environment_url=updates.SITE,
+                      log_url=f"https://github.com/{updates.REPO}/actions/runs/2/job/3")
+        run = dict(head_sha=head, head_branch="main", path="dynamic/pages/pages-build-deployment",
+                   status="completed", conclusion="success")
+
+        def verify(ds, states, action):
+            with patch.object(updates, "github", side_effect=[dict(sha=head), ds, states, action]):
+                return updates.check_head()
+
+        self.assertEqual(verify([deploy], [status], run), head)
+        for ds in [[], [dict(deploy, sha="b"*40), deploy], [dict(deploy, ref="other")]]:
+            with self.assertRaises(ValueError):
+                verify(ds, [status], run)
+        for states in [[], [dict(status, state="pending"), status], [dict(status, environment_url="")],
+                       [dict(status, log_url="https://example.com/actions/runs/2/job/3")]]:
+            with self.assertRaises(ValueError):
+                verify([deploy], states, run)
+        for field in run:
+            with self.assertRaises(ValueError):
+                verify([deploy], [status], dict(run, **{field: "unexpected"}))
+
+    def test_stale_live_snapshot_prevents_dispatch(self):
+        raw = TARGET.read_bytes()
+        sha = hashlib.sha1(f"blob {len(raw)}\0".encode() + raw).hexdigest()
+        with patch.object(updates, "check_head", return_value="a"*40), \
+             patch.object(updates, "github", return_value={"sha": sha}), \
+             patch.object(updates, "fetch") as fetch, patch.object(subprocess, "run") as request:
+            fetch.return_value.read_bytes.return_value = b"stale"
+            with self.assertRaisesRegex(ValueError, "Live Pages snapshot"):
+                updates.check(dispatch=True)
+            request.assert_not_called()
+
     def test_skip_and_defer(self):
         def decide(**changes):
             return updates.decision(self.prices, dict(self.meta, **changes), [self.run], self.now)
@@ -59,7 +94,12 @@ class UpdateTests(unittest.TestCase):
                 patch.object(updates.subprocess, "run") as run:
             dt.now.return_value = self.now
             target.read_bytes.return_value = raw
-            fetch.return_value.read_bytes.return_value = json.dumps(self.meta).encode()
+            def download(url, path):
+                payload = {updates.SITE+"daily.json": raw,
+                           updates.API+"view/"+PRICES: json.dumps(self.meta).encode()}
+                path.write_bytes(payload[url])
+                return path
+            fetch.side_effect = download
             base = [dict(sha=blob), records, repo, dict(state="active")]
             github.side_effect = base[:2]
             self.assertEqual(updates.check()["state"], "ready")
