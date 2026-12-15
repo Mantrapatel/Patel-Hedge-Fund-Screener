@@ -883,6 +883,17 @@ const fs = require("fs");
     await click(".recordPanel summary");
     const savedRevision = await saveReport("#recordDownload");
     const savedRevisionData = await saveReport("#recordSource");
+    await p.fill("#query","");
+    await p.selectOption("#trend","priced");
+    const pricedRevision = await saveReport("#recordDownload");
+    await click("#addRule");
+    await p.locator(".ruleRow select").first().selectOption("move");
+    await p.locator(".ruleRow select").last().selectOption("above");
+    await p.fill(".ruleRow input","0");
+    const positiveRevision = await saveReport("#recordDownload");
+    await click("#clearRules");
+    await p.selectOption("#trend","");
+    await p.fill("#query","AAPL");
     await click("#screenDesk > summary");
     await click("#compareNav");
     await p.selectOption("#addHolding","MSFT");
@@ -919,6 +930,9 @@ const fs = require("fs");
     await p.setInputFiles("#replayFiles",[savedRevision,savedRevisionData]);
     await p.waitForSelector("#replayStatus:text('Replay matched')");
     assert.match(await p.innerText("#replayResults li"),/AAPL/);
+    await click(".replayChanges > summary");
+    assert.match(await p.innerText(".replayChanges"),/Saved 2026-12-11 · v259 → Loaded 2026-12-11 · v258/);
+    assert.deepEqual(await p.locator(".replayChanges .changeTotals b").allTextContents(),["1","1","1"]);
     assert.equal(await title(),"SRE");
     assert.equal(await p.inputValue("#query"),"SRE");
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -949,6 +963,33 @@ const fs = require("fs");
     assert.match(await p.innerText("#replayResults"),/2026-12-11.*AAPL/s);
     assert.equal(await title(),"MSFT");
     assert.ok((await p.innerText("#detail")).includes(edition.asOf));
+    const compareRecord = async (path,eligible)=>{
+      await p.setInputFiles("#replayFiles",[path,savedRevisionData]);
+      await p.waitForSelector("#replayStatus:text('Replay matched')");
+      await click(".replayChanges > summary");
+      const oldRows = later.rows.filter(eligible), liveRows = companies.filter(eligible);
+      const unchanged = oldRows.filter(a=>liveRows.some(b=>a.symbol===b.symbol && Number(a.issuer)===Number(b.issuer)));
+      assert.deepEqual(await p.locator(".replayChanges .changeTotals b").allTextContents(),
+        [oldRows.length,liveRows.length,unchanged.length].map(String));
+      assert.equal(await p.inputValue("#query"),"MSFT");
+      assert.equal(await title(),"MSFT");
+    };
+    await compareRecord(pricedRevision,r=>!!r.bars);
+    const category = key=>p.locator('.replayChanges [data-change="'+key+'"] .changeRow b').allTextContents();
+    const lost = gaps.filter(r=>later.rows.some(a=>a.symbol===r.symbol && Number(a.issuer)===Number(r.issuer) && a.bars));
+    for (const row of lost) assert.ok((await category("coverage")).includes(row.symbol));
+    assert.deepEqual(await category("exited"),[]);
+    await compareRecord(positiveRevision,r=>r.bars && r.move>0);
+    for (const [kind,pass] of [["entered",true],["exited",false]]) {
+      const expected = companies.filter(r=>r.bars && (r.move>0)===pass && later.rows.some(a=>
+        a.symbol===r.symbol && Number(a.issuer)===Number(r.issuer) && a.bars && (a.move>0)!==pass));
+      assert.deepEqual((await category(kind)).sort(),expected.map(r=>r.symbol).sort());
+    }
+    await p.fill("#query","AAPL");
+    assert.equal(await title(),"AAPL");
+    assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    await click("#clearReplay");
+    assert.equal(await p.locator(".replayChanges").count(),0);
     // Simulate an older open tab with the last session removed from real bars.
     const older = structuredClone(edition);
     older.asOf = older.rows.find(r=>r.bars).bars.at(-2)[0];

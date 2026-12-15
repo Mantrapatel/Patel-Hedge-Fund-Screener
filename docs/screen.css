@@ -104,8 +104,8 @@ td.percentile {
 .changeTotals { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin: 12px 0 }
 .changeTotals b { display:block; font-size: 26px; letter-spacing: -.04em }
 .changeTotals small { color: var(--fade); font: 12px/1.35 var(--mono) }
-#changeOutput details { border-top: 1px solid var(--line); max-height: 310px; overflow: auto }
-#changeOutput summary { position: sticky; top: 0; background: var(--panel); font-weight: 600 }
+:is(#changeOutput,.replayChanges) details { border-top: 1px solid var(--line); max-height: 310px; overflow: auto }
+:is(#changeOutput,.replayChanges) summary { position: sticky; top: 0; background: var(--panel); font-weight: 600 }
 .changeRow { display: grid; grid-template-columns: 70px 120px 1fr 2fr; gap: 8px; align-items: baseline; padding: 9px 0; border-top: 1px dotted var(--line) }
 .changeRow b, .changeRow small { font: 12px/1.5 var(--mono) }
 .changeRow small { color: var(--fade) }
@@ -138,3 +138,7 @@ td.percentile {
 .replayedScreen ol { max-height: 20rem; overflow: auto; padding-left: 42px }
 .replayedScreen li { padding-block: 6px; border-top: 1px solid var(--line) }
 .replayedScreen small { display: block }
+
+.replayChanges { margin-block: 14px; background: var(--panel); padding: 10px }
+.replayChanges > summary { position: static; line-height: 1.5 }
+.replayChanges .changeTotals { grid-template-columns: repeat(3,minmax(0,1fr)) }

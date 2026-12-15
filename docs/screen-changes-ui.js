@@ -141,14 +141,17 @@ const screenHistory = (() => {
         ? new Date(at).toISOString().slice(0,16).replace("T"," ") : "unavailable";
     };
     box.append(el("p","Filing feed releases (UTC) · " + timestamp(baseline) + " → " + timestamp(edition)));
+    showChanges(box,changes,left,right,false);
+  }
+  function showChanges(box,changes,left,right,savedScreen) {
     const totals = el("div",null,"changeTotals");
-    for (const [title,n] of [["Baseline",left.length],["Loaded",right.length],["Same issuer in both",changes.retained]]) {
+    for (const [title,n] of [[savedScreen ? "Saved" : "Baseline",left.length],["Loaded",right.length],["Same issuer in both",changes.retained]]) {
       const stat = el("div");
       stat.append(el("small",title),el("b",n));
       totals.append(stat);
     }
     box.append(totals);
-    renderFilingChanges(box, filingChanges(baseline,edition,left,right));
+    if (!savedScreen) renderFilingChanges(box, filingChanges(baseline,edition,left,right));
     for (const [key,title] of [["entered","Entered"],["exited","Exited"],["coverage","Coverage changed"],
         ["identity","Listing or issuer changed"],["revised","Still matched · close, filing date or SEC links changed"]]) {
       const items = changes[key];
@@ -158,7 +161,7 @@ const screenHistory = (() => {
       group.append(el("summary",title+" · "+items.length));
       for (const item of items) {
         const row = el("div",null,"changeRow");
-        row.append(el("b",item.symbol),el("span",item.status),el("span",item.name),
+        row.append(el("b",item.symbol),el("span",savedScreen && item.status==="Baseline only" ? "Saved only" : item.status),el("span",item.name),
           el("small",item.reasons.join(" / ")));
         group.append(row);
       }
@@ -167,5 +170,29 @@ const screenHistory = (() => {
     if (left.length===right.length && left.length===changes.retained)
       box.append(el("p","Screen membership is unchanged."));
   }
-  return {init,render,priorChart};
+  function compareReplay(savedSource,record,left) {
+    const box = el("details",null,"replayChanges");
+    box.append(el("summary","Compare saved rules with loaded edition"));
+    const before = savedSource.rows;
+    const query = record.filters.query.toUpperCase();
+    if (before.some(r=>r.symbol===query) !== data.some(r=>r.symbol===query)) {
+      box.append(el("p","The search is an exact ticker in only one edition. Comparison withheld to avoid partial name matches."));
+      return box;
+    }
+    const feeds = Boolean(savedSource.sources.filings && edition.sources.filings);
+    if (record.filters.news==="has" && !feeds) {
+      box.append(el("p","SEC activity comparison unavailable. One edition lacks a filing feed."));
+      return box;
+    }
+    const {filters:controls,watchlist,rules,sort,direction} = record;
+    const right = screenResult(edition,false,controls,watchlist,rules,sort,direction).matches;
+    const changes = screenChanges(before,data,left,right,rules,controls,feeds);
+    const label = source=>source.asOf+" · v"+priceVersion(source.sources.prices.url);
+    box.append(el("p","Saved "+label(savedSource)+" → Loaded "+label(edition)),
+      el("p","Both editions use the saved criteria, including any saved watchlist. Active filters stay unchanged."));
+    if (controls.news==="has") box.append(el("p","SEC feed coverage is partial."));
+    showChanges(box,changes,left,right,true);
+    return box;
+  }
+  return {init,render,priorChart,compareReplay};
 })();

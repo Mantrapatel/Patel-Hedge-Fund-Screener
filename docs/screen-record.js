@@ -120,7 +120,8 @@ function bindReplay(loadedBytes) {
         status.textContent = "Source fingerprint differs. Choose the record and the original source file together.";
         return;
       }
-      const matches = replayScreen(record,parse(bytes));
+      const source = parse(bytes);
+      const matches = replayScreen(record,source);
       const panel = el("section",null,"replayedScreen");
       panel.append(el("b",record.asOf.slice(0,10)+" · "+matches.length+" matches · "+record.edition),
         el("p","SHA-256 "+id+" · Matching files do not establish source authenticity."));
@@ -131,6 +132,13 @@ function bindReplay(loadedBytes) {
         summary.push(name+" "+screenOperators.get(rule.op)[0]+" "+rule.value+unit);
       }
       panel.append(el("p",summary.join(" · ") || "All listings"));
+      if (!archived && record.edition==="daily") {
+        try {
+          panel.append(screenHistory.compareReplay(source,record,matches));
+        } catch {
+          panel.append(el("p","The saved source could not be compared with the loaded edition."));
+        }
+      }
       const list = el("ol");
       const label = fields[record.sort] || rankLabels[record.sort];
       panel.append(el("b","Ordered by "+label+(record.direction===1?" ↑":" ↓")));
