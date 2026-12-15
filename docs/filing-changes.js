@@ -102,6 +102,8 @@ function renderFilingChanges(host,changes) {
       timing.append(el("b",item.status),el("small","Feed updated "+item.at));
       if (item.status === "Metadata changed")
         timing.append(el("small","Baseline label "+item.previous.form+" · "+item.previous.at));
+      if (item.status === "Metadata changed" && item.previous.form !== item.form)
+        timing.append(el("small","Form label changed · Check the filing index","formResult different"));
       const anchor = link(item.accession,item.url);
       anchor.setAttribute("aria-label","Open SEC filing "+item.accession+" for "+item.symbol);
       entry.append(identity,timing,anchor);
@@ -113,4 +115,90 @@ function renderFilingChanges(host,changes) {
   box.append(controls,count,output);
   box.ontoggle = () => { if (box.open) drawList(); };
   host.append(box);
+}
+
+// Local evidence only. Never use file contents to change a feed or build a URL.
+function compareSubmissions(row, file) {
+  const feed = filingIndex(row);
+  const cik = String(row.issuer).replace(/^0+/, "");
+  if (typeof file?.cik !== "string" || !/^\d{1,10}$/.test(file.cik) ||
+      file.cik.replace(/^0+/, "") !== cik)
+    throw Error("Choose submissions for " + row.symbol + " · CIK " + cik + ".");
+  const {accessionNumber, form, filingDate} = file.filings?.recent || {};
+  if (![accessionNumber,form,filingDate].every(Array.isArray) ||
+      form.length !== accessionNumber.length || filingDate.length !== form.length)
+    throw Error("Missing or misaligned recent submissions.");
+  const index = new Map();
+  accessionNumber.forEach((key,i) => {
+    if (typeof key !== "string" || !/^\d{10}-\d{2}-\d{6}$/.test(key) || index.has(key))
+      throw Error("Invalid or duplicate accession in the file.");
+    const date = filingDate[i];
+    const timestamp = Date.parse(date + "T00:00:00Z");
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+        !Number.isFinite(timestamp) || timestamp > Date.now() ||
+        new Date(timestamp).toISOString().slice(0,10) !== date ||
+        typeof form[i] !== "string" || !/^[A-Z0-9][A-Z0-9 /.-]{0,49}$/.test(form[i]))
+      throw Error("Invalid filing date or form in the file.");
+    index.set(key, {date, label:form[i]});
+  });
+  return Array.from(feed.values(), item => {
+    const match = index.get(item.accession);
+    if (!match) return {state:"missing",text:"Absent from recent submissions in this file"};
+    const state = item.form === "Unclassified" ? "unknown" :
+      item.form === match.label ? "same" : "different";
+    const title = {unknown:"No feed label",same:"Labels match",different:"Labels differ"}[state];
+    return {state, text:title+" · File "+match.label+" · Filed "+match.date};
+  });
+}
+
+function submissionsPanel(row, stories) {
+  const box = el("details",null,"submissions");
+  const cik = String(row.issuer).padStart(10,"0");
+  const input = el("input");
+  input.type = "file";
+  input.accept = ".json,application/json";
+  input.setAttribute("aria-label","Compare "+row.symbol+" submissions JSON");
+  const status = el("small");
+  status.setAttribute("role","status");
+  const outputs = stories.map(story=>{
+    const result = el("small");
+    story.append(result);
+    return result;
+  });
+  let version = 0;
+  function clear() {
+    version++;
+    input.value = "";
+    status.textContent = "";
+    outputs.forEach(node=>{ node.textContent = ""; node.className = ""; });
+  }
+  input.onchange = async () => {
+    const file = input.files[0];
+    clear();
+    if (!file) return;
+    const current = version;
+    status.textContent = "Reading file…";
+    try {
+      if (file.size > 8000000) throw Error("Choose a JSON file under 8 MB.");
+      const raw = await file.text();
+      if (version !== current || !box.isConnected) return;
+      const results = compareSubmissions(row, JSON.parse(raw));
+      results.forEach(({state,text},i)=>{
+        outputs[i].className = "formResult "+state;
+        outputs[i].textContent = text;
+      });
+      const count = key=>results.filter(item=>item.state===key).length;
+      status.textContent = row.symbol+" · "+count("same")+" match · "+count("different")+
+        " differ · "+(count("unknown")+count("missing"))+" unresolved";
+    } catch (error) {
+      if (version === current && box.isConnected)
+        status.textContent = error instanceof SyntaxError || error instanceof DOMException ?
+          "Could not read submissions JSON." : error.message;
+    }
+  };
+  box.append(el("summary","Compare SEC forms · "+row.symbol),
+    link("SEC submissions JSON · CIK "+cik,"https://data.sec.gov/submissions/CIK"+cik+".json"),
+    el("p","Save the linked JSON and choose it below. Your browser compares accessions locally. File authenticity is unverified."),
+    input,button("Clear comparison",clear),status);
+  return box;
 }

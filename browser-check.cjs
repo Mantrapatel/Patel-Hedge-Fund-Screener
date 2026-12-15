@@ -672,9 +672,42 @@ const fs = require("fs");
         assert.equal(await stories.nth(i).locator("a").getAttribute("href"), item.url);
         if (item.form) assert((await stories.nth(i).innerText()).includes(item.form));
       }
+      await click(".submissions summary");
+      const cik = String(filed.issuer).padStart(10,"0");
+      assert.equal(await p.getAttribute(".submissions a","href"),
+        "https://data.sec.gov/submissions/CIK"+cik+".json");
+      const item = filed.filings[0];
+      const recent = {accessionNumber:[item.url.split("/").at(-1).replace("-index.htm","")],
+        filingDate:[item.at],form:[item.form==="8-K"?"8-K/A":"8-K"]};
+      const compareFile = (value,name="test.json")=>p.setInputFiles(".submissions input",{
+        name,mimeType:"application/json",buffer:Buffer.from(JSON.stringify(value))
+      });
+      const sampleFile = {cik,filings:{recent}};
+      await compareFile(sampleFile);
+      await p.waitForSelector(".story .formResult");
+      assert.match(await stories.first().innerText(),item.form?/Labels differ/:/No feed label/);
+      await compareFile({...sampleFile,cik:"0000000000"});
+      await p.waitForSelector(".submissions small:text('Choose submissions')");
+      assert.equal(await p.locator(".story .formResult").count(),0);
+      await p.evaluate(()=>{
+        const read = File.prototype.text;
+        File.prototype.text = function(){
+          if(this.name!=="slow.json") return read.call(this);
+          return new Promise(resolve=>{window.finishRead=async()=>{resolve(await read.call(this)); await new Promise(requestAnimationFrame);};});
+        };
+      });
+      await compareFile(sampleFile,"slow.json");
+      await compareFile({...sampleFile,filings:{}});
+      await p.waitForSelector(".submissions small:text('misaligned')");
+      await p.evaluate(()=>window.finishRead());
+      assert.match(await p.innerText(".submissions small"),/misaligned/);
+      assert(await p.locator(".submissions").evaluate(box=>box.scrollWidth<=box.clientWidth+1));
+      await compareFile(sampleFile,"slow.json");
       await p.fill("#query", other.symbol);
       assert.equal(await title(), other.symbol);
       assert.equal(await stories.count(), 0);
+      await p.evaluate(()=>window.finishRead());
+      assert.equal(await p.locator(".submissions, .story .formResult").count(),0);
       const bad = structuredClone(edition);
       bad.rows.find((r) => r.symbol === other.symbol).filings = filed.filings;
       await p.route("**/daily.json", (r) => r.fulfill({ json: bad }), { times: 1 });

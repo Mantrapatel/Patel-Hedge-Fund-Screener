@@ -48,3 +48,20 @@ test("Real daily edition has unique accession keys per listing and no self-diffe
   if (data.sources.filings) assert.equal(result.length,0);
   else assert.equal(result,null);
 });
+
+test("Local submissions match issuer and accession, including third-party filers",()=>{
+  const row = make([filing]);
+  const key = "0000000987-26-000001";
+  function check(changes={},cik="0000000123") {
+    return ctx.compareSubmissions(row,{cik,filings:{recent:{
+      accessionNumber:[key],form:["8-K"],filingDate:["2026-01-01"],...changes
+    }}})[0];
+  }
+  assert.equal(check().state,"same");
+  assert.equal(check({form:["8-K/A"]}).state,"different");
+  assert.equal(check({accessionNumber:[key.replace(/1$/,"2")]}).state,"missing");
+  assert.throws(()=>check({},"987"));
+  for (const invalid of [{form:[]},{form:[null]},{filingDate:["2026-02-30"]},
+    {filingDate:["2099-01-01"]},{accessionNumber:[key,key],form:["8-K","8-K"],
+      filingDate:["2026-01-01","2026-01-01"]}]) assert.throws(()=>check(invalid));
+});

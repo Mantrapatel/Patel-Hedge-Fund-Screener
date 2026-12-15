@@ -577,10 +577,10 @@ function detail() {
             : "Recent filing feed unavailable.",
         ),
       );
-    for (const filing of r.filings) {
+    const stories = r.filings.map(filing => {
       const story = el("div", null, "story");
       story.append(
-        el("small", (filing.form ? "Form " + filing.form + " · " : "") +
+        el("small", (filing.form ? "Feed form " + filing.form + " · " : "") +
           "Feed updated " + filing.at + " · CIK " + r.issuer),
         link(
           "Open filing " +
@@ -588,8 +588,9 @@ function detail() {
           filing.url,
         ),
       );
-      d.append(story);
-    }
+      return story;
+    });
+    if (stories.length) d.append(submissionsPanel(r, stories), ...stories);
     d.append(
       link(
         "All issuer filings",
