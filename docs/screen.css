@@ -96,3 +96,23 @@ td.percentile {
 .recordPanel strong { display:block; margin-block: 10px; color:var(--violet) }
 .recordPanel code, #recordStatus { font:12px/1.5 var(--mono) }
 #recordStatus:not(:empty) { margin-top: 10px; color: var(--mint) }
+
+#changePanel { border-top: 1px solid var(--line); margin-top: 10px; overflow-wrap: anywhere }
+#changePanel > summary { font-weight: 600 }
+#changePanel #changeStatus { font: 12px/1.6 var(--mono) }
+#changeOutput:not(:empty) { padding: 16px; background: var(--panel); margin: 12px 0 }
+.changeTotals { display: grid; grid-template-columns: repeat(3,1fr); gap: 8px; margin: 12px 0 }
+.changeTotals b { display:block; font-size: 26px; letter-spacing: -.04em }
+.changeTotals small { color: var(--fade); font: 12px/1.35 var(--mono) }
+#changeOutput details { border-top: 1px solid var(--line); max-height: 310px; overflow: auto }
+#changeOutput summary { position: sticky; top: 0; background: var(--panel); font-weight: 600 }
+.changeRow { display: grid; grid-template-columns: 70px 120px 1fr 2fr; gap: 8px; align-items: baseline; padding: 9px 0; border-top: 1px dotted var(--line) }
+.changeRow b, .changeRow small { font: 12px/1.5 var(--mono) }
+.changeRow small { color: var(--fade) }
+.changeRow b { font-weight: 700 }
+@media(max-width: 740px) {
+  .changeRow { grid-template-columns: auto 1fr; gap: 3px 12px }
+  .changeRow small, .changeRow span:nth-child(3) { grid-column: 1/-1 }
+  .changeTotals > div { display: flex; flex-direction: column-reverse; justify-content: end }
+  .changeTotals small { font-size: 11px }
+}

@@ -116,3 +116,29 @@ test("Every preview agrees with rescanning the full snapshot with one changed ru
     assert.equal(count,rows.length);
   }
 });
+
+vm.runInNewContext(fs.readFileSync("docs/screen-changes.js","utf8"),context);
+const {screenChanges} = context;
+test("Screen change accounting separates thresholds, missing values, new listings and recycled symbols", () => {
+  const make = (symbol,issuer,margin) => ({symbol,issuer,name:symbol,margin,filings:[]});
+  const a = [make("OLD","1",20),make("IN","2",5),make("OUT","3",20),
+    make("X","4",20),make("Z","5",null),make("B","06",15)];
+  const b = [make("NEW","8",20),make("IN","2",25),make("OUT","3",2),
+    make("X","7",20),make("Z","5",30),make("B","6",15)];
+  const rules = [rule("margin","min","10")];
+  const diff = screenChanges(a,b,applyRules(a,rules).matches,applyRules(b,rules).matches,rules,{});
+  assert.equal(diff.retained,1);
+  assert.deepEqual(Array.from(diff.identity,r=>r.symbol),["NEW","OLD","X"]);
+  assert.deepEqual(Array.from(diff.coverage,r=>r.symbol),["Z"]);
+  assert.deepEqual(Array.from(diff.entered,r=>r.symbol),["IN"]);
+  assert.deepEqual(Array.from(diff.exited,r=>r.symbol),["OUT"]);
+  assert.match(diff.entered[0].reasons[0],/5% → 25%/);
+});
+test("A changed SEC link set can leave membership unchanged", () => {
+  const a = [{symbol:"ONE",issuer:"1",filings:[{url:"a"}]}];
+  const b = [{...a[0],filings:[{url:"b"}]}];
+  const diff = screenChanges(a,b,a,b,[],{news:"has"});
+  assert.equal(diff.retained,1);
+  assert.equal(diff.revised.length,1);
+  assert.equal(diff.entered.length+diff.exited.length,0);
+});

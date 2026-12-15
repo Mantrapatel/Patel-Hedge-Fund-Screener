@@ -149,9 +149,11 @@ const screenDesk = (() => {
       screenFactors.get(key)[0] + " " + screenOperators.get(op)[0] + " " +
       (value || "?") + screenFactors.get(key)[1]).join("  ·  ");
     renderScreenAudit(base, rules);
+    screenHistory.render(rules,matches);
     return matches;
   }
   function init() {
+    screenHistory.init();
     $("addRule").onclick = () => {
       rules.push({key:"margin",op:"min",value:""});
       rebuild();
@@ -191,5 +193,5 @@ const screenDesk = (() => {
       symbols:rows.map(r=>r.symbol),
     };
   }
-  return {init, filter, record, reset() { rules = []; rebuild(); }};
+  return {init, filter, record, refreshHistory() { screenHistory.render(rules,rows); }, reset() { rules = []; rebuild(); }};
 })();

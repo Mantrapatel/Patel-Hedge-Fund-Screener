@@ -359,6 +359,60 @@ const fs = require("fs");
     await click("#mapNav");
     await click("#clearRules");
     assert.equal(await p.locator(".ruleRow").count(),0);
+    await click("#changePanel > summary");
+    await p.selectOption("#news","has");
+    const selectedBefore = await title();
+    await click("#loadBaseline");
+    await p.waitForFunction(()=>/hash matched|unavailable/.test(document.querySelector("#changeStatus").textContent));
+    assert.match(await p.innerText("#changeStatus"),/hash matched/);
+    const previous = "AMAT APD BBY CDW CEG CHRW CI CIEN COO CRWD DHI EMR EW FLEX GILD HSY JBL JCI KR LDOS NDAQ NXPI PFG PNW SWKS VMC WELL WM".split(" ");
+    const liveFiling = companies.filter(r=>r.filings.length).map(r=>r.symbol);
+    const overlap = previous.filter(symbol=>liveFiling.includes(symbol));
+    assert.deepEqual(await p.locator(".changeTotals b").allTextContents(),
+      [previous.length,liveFiling.length,overlap.length].map(String));
+    assert.equal(await title(),selectedBefore);
+    if (edition.asOf==="2026-12-11") assert.match(await p.innerText("#changeOutput"),/Same close/);
+    if (await p.locator('[data-change="coverage"]').count()) {
+      await click('[data-change="coverage"] summary');
+      for (const width of [320,1440]) {
+        await p.setViewportSize({width,height:920});
+        assert.ok(await p.locator("#changePanel").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
+        if (!process.argv[2]) await p.locator("#changePanel").screenshot({path:"/tmp/psu114-"+width+".png"});
+      }
+    }
+    await p.fill("#query","AAPL");
+    assert.equal(await p.locator(".changeTotals b").first().innerText(),"0");
+    await p.fill("#query","AMAT");
+    assert.equal(await p.locator(".changeTotals b").first().innerText(),"1");
+    await p.setInputFiles("#baselineFile","docs/screen.json");
+    await p.waitForFunction(()=>document.querySelector("#changeStatus").textContent.startsWith("Baseline unavailable"));
+    assert.equal(await p.locator(".changeTotals").count(),0);
+    await p.setInputFiles("#baselineFile","docs/daily.json");
+    await p.waitForSelector(".changeTotals");
+    assert.match(await p.innerText("#changeOutput"),/unchanged/);
+    await click("#clearBaseline");
+    assert.equal(await p.innerText("#changeOutput"),"");
+    // The slower network request must not replace a newer user-selected file.
+    let releaseBaseline;
+    const delayed = new Promise(resolve=>{releaseBaseline=resolve;});
+    const baselineURL = "**/11b8243b00d7ac6dd0cc8c042292e22aa0ef990a/docs/daily.json";
+    await p.route(baselineURL,async route=>{
+      await delayed;
+      await route.fulfill({status:503,body:"unavailable"});
+    },{times:1});
+    await Promise.all([p.waitForRequest(baselineURL), click("#loadBaseline")]);
+    await p.fill("#query","AAPL");
+    await p.setInputFiles("#baselineFile","docs/daily.json");
+    await p.waitForSelector(".changeTotals");
+    const late = p.waitForResponse(baselineURL);
+    releaseBaseline();
+    await late;
+    await p.waitForTimeout(100);
+    assert.match(await p.innerText("#changeStatus"),/Local file/);
+    assert.equal(await p.locator(".changeTotals b").first().innerText(),"0");
+    await click("#clearBaseline");
+    await click("#changePanel > summary");
+
     await click("#screenDesk > summary");
     await click("#reset");
     await p.fill("#query", "XXXXX");
@@ -602,6 +656,7 @@ const fs = require("fs");
     await p.waitForSelector("#detail h2");
     assert.match(await p.innerText("#edition"), /Oct 5/);
     assert.equal(await history.count(), 0);
+    assert.equal(await p.locator("#changePanel").isVisible(),false);
     assert.equal(await p.locator("#screenList option").count(),1);
     assert.match(await p.innerText("#detail"), /Headline tone/);
     await p.selectOption("#news","has");
