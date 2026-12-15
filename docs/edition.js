@@ -108,7 +108,7 @@ function verifyEdition(snapshot) {
     if (r.filings.length && !snapshot.sources.filings) throw Error("Missing filing feed");
     filingIndex(r);
     if (!r.bars) {
-      if (r.close != null || r.move != null || r.gap != null)
+      if (["close","move","gap","sma","vol","draw"].some(key=>r[key] != null))
         throw Error("Orphan metrics");
       continue;
     }
@@ -162,6 +162,10 @@ function showEdition(snapshot) {
   const publication = releaseClock(Date.parse(sources.prices.updated));
   info.append(el("p", "Prices through " + asOf + " · File published " + publication +
     " ET. The file date can advance before a new close is available.", "price-clock"));
+  const missing = rows.filter(row=>!row.bars);
+  if (missing.length)
+    info.append(el("p","Missing price history · "+missing.map(row=>row.symbol).join(", ")+
+      ". Choose Missing price history in the price filter to inspect these companies."));
   const links = {
     prices: "Prices · darkmatternet",
     finance: "Annual filings · DataHub",

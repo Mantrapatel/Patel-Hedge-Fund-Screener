@@ -25,7 +25,7 @@ def validate_inputs(record, universe, daily):
     filters = record["filters"]
     allowed = {
         "sector": {row["sector"] for row in universe.values()},
-        "trend": {"above", "below", "gain", "low"},
+        "trend": {"priced", "unpriced", "above", "below", "gain", "low"},
         "finance": {"profit", "margin", "loss", "cash"},
         "news": {"has", "posts"} if daily else {"has", "Positive", "Negative", "Mixed", "Unclassified"},
     }
@@ -70,6 +70,8 @@ def base_rows(universe, filters, watch, daily):
         def accepted(option):
             if not option:
                 return True
+            if option in ("priced", "unpriced"):
+                return bool(row.get("bars")) == (option == "priced")
             key, op, limit = conditions[option]
             return numeric(row.get(key)) and op(row[key], limit)
         if not accepted(filters["trend"]) or not accepted(filters["finance"]):

@@ -15,13 +15,17 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
   };
   const checks = [...rules];
   for (const option of [controls.trend,controls.finance]) {
-    if (!option) continue;
+    if (!option || option === "priced" || option === "unpriced") continue;
     const [key,op,value] = quick[option];
     checks.push({key,op,value});
   }
   function explain(a,b) {
     const reasons = [];
     let missing = false;
+    if (["priced","unpriced"].includes(controls.trend) && !!a.bars !== !!b.bars) {
+      reasons.push(b.bars ? "Price history became available" : "Price history became unavailable");
+      missing = true;
+    }
     for (const rule of checks) {
       const x = ruleValue(a,rule), y = ruleValue(b,rule);
       if (passes(x,rule) === passes(y,rule)) continue;

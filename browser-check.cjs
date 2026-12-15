@@ -234,6 +234,29 @@ const fs = require("fs");
     assert.equal(await title(), "AVGO");
     await click("#reset");
     await click("#mapNav");
+    const gaps = companies.filter(r=>!r.bars);
+    for (const opt of ["unpriced","priced"]) {
+      await p.selectOption("#trend",opt);
+      const expected = companies.filter(r=>!!r.bars === (opt==="priced")).map(r=>r.symbol).sort();
+      assert.deepEqual((await verifyScreenDownload()).symbols.sort(),expected);
+      if (opt==="unpriced") {
+        for (const r of gaps) {
+          await p.fill("#query",r.symbol);
+          assert.equal(await title(),r.symbol);
+          assert.equal(await p.locator("#detail .price, #detail svg").count(),0);
+          assert.match(await p.innerText("#detail .priceGap"),/Price metrics withheld/);
+        }
+        await p.fill("#query","AVGO");
+        assert.equal(await title(),"No selection");
+      } else {
+        await p.fill("#query","AVGO");
+        assert.equal(await title(),"AVGO");
+        assert.equal(await p.locator("#detail .price").count(),1);
+        assert.equal(await p.locator("#detail .priceGap").count(),0);
+      }
+      await p.fill("#query","");
+    }
+    await click("#reset");
     for (const [id, val] of [
       ["finance", "loss"],
       ["sector", "Industrials"],

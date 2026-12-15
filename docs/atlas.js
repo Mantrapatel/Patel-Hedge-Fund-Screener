@@ -90,6 +90,8 @@ function matches(r) {
       }[f]) &&
     (!t ||
       {
+        priced: !!r.bars,
+        unpriced: !r.bars,
         above: r.gap > 0,
         below: r.gap < 0,
         gain: r.move > 0,
@@ -421,6 +423,14 @@ $("map").onclick = (e) => {
   const p = hit(e);
   if (p) select(p.r);
 };
+function priceGapReason(row) {
+  if (row.bars) return "";
+  if (row.missing === "Issuer name or ticker mismatch")
+    return "Issuer or ticker could not be matched.";
+  if (row.missing === "Fewer than five consecutive closes ending on the market date")
+    return "Fewer than five consecutive valid closes through " + edition.asOf + ".";
+  return "Comparable closing history unavailable.";
+}
 function detail() {
   const d = $("detail"),
     r = current;
@@ -495,7 +505,7 @@ function detail() {
     d.append(
       el(
         "p",
-        "Comparable closing history unavailable. Price metrics withheld.",
+        priceGapReason(r) + " Price metrics withheld.", "priceGap",
       ),
     );
   function stats(keys) {
@@ -718,9 +728,10 @@ function compare() {
   }
 }
 function download() {
-  const keys = [...Object.keys(fields), "priceDate", "source", "sector",
+  const keys = [...Object.keys(fields), "priceDate", "source", "priceCoverageGap", "sector",
     ...Object.keys(rankLabels), ...rankedMetrics.map(k => k+"Peers")];
   function exportValue(row, key) {
+    if (key === "priceCoverageGap") return priceGapReason(row);
     if (key === "priceDate") return row.bars?.at(-1)[0];
     if (key.endsWith("Peers")) return sectorStats.get(row)?.[key.slice(0,-5)]?.n;
     return screenValue(row,key);

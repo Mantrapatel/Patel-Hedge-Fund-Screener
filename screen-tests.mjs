@@ -150,3 +150,13 @@ test("A feed outage cannot turn existing links into apparent removals",()=>{
   assert.deepEqual(Array.from(changed.coverage[0].reasons),["SEC activity unavailable in one snapshot"]);
   assert.equal(screenChanges(a,b,a,b,[],{},false).revised.length,0);
 });
+
+test("Price history availability changes remain coverage events in either direction",()=>{
+  const a = [{symbol:"ONE",issuer:"1",filings:[]}];
+  const b = [{...a[0],bars:[["2026-12-14",1]]}];
+  for (const trend of ["priced","unpriced"]) {
+    const diff = screenChanges(a,b,trend==="priced"?[]:a,trend==="priced"?b:[],[],{trend});
+    assert.equal(diff.coverage[0].reasons[0],"Price history became available");
+    assert.equal(diff.entered.length+diff.exited.length,0);
+  }
+});
