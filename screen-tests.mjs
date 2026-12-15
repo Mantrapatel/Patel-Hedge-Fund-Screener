@@ -160,3 +160,29 @@ test("Price history availability changes remain coverage events in either direct
     assert.equal(diff.entered.length+diff.exited.length,0);
   }
 });
+
+test("Fixed peers isolate coverage changes even with equal sector sizes and ties",()=>{
+  const before = [3,1,2,3,4,5,0].map((move,i)=>({symbol:"S"+i,issuer:String(i+1),sector:"A",move}));
+  const after = before.map(r=>({...r}));
+  after[0].issuer="001";
+  after[6].issuer="99";
+  after[6].move=7;
+  const compare = ()=>context.rankChanges(before,after,[before[0]],[after[0]],"move");
+  const [row]=compare();
+  assert.equal(row.saved.n,6);
+  assert.equal(row.loaded.n,6);
+  assert.ok(row.delta<0);
+  assert.equal(row.fixedSaved.rank,50);
+  assert.equal(row.fixedLoaded.rank,50);
+  assert.equal(row.fixedLoaded.n,5);
+  after[1].sector="B";
+  assert.equal(compare()[0].fixedSaved,null);
+  after[2].move=null;
+  assert.equal(compare().length,0);
+  after[1].sector="A";
+  after[2].move=2;
+  for (const patch of [{issuer:"99"},{issuer:"000"},{sector:"B"},{move:null}]) {
+    after[0]={...before[0],...patch};
+    assert.equal(compare().length,0);
+  }
+});

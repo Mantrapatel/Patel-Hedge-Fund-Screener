@@ -1,12 +1,13 @@
 "use strict";
 
+const comparisonIssuer = row => /^\d+$/.test(row.issuer) ? String(row.issuer).replace(/^0+/,"") : "";
+
 // Keep split classes distinct and quarantine reused symbols.
 function screenChanges(before, after, left, right, rules, controls, feedsPresent = true) {
   const older = new Map(before.map(row => [row.symbol,row]));
   const newer = new Map(after.map(row => [row.symbol,row]));
   const was = new Set(left.map(r=>r.symbol)), now = new Set(right.map(r=>r.symbol));
   const changes = {entered:[], exited:[], coverage:[], identity:[], retained:0, revised:[]};
-  const id = row => /^\d+$/.test(row.issuer) ? String(row.issuer).replace(/^0+/,"") : "";
   const quick = {
     profit:["profit","above","0"], loss:["profit","below","0"],
     margin:["margin","min","20"], cash:["cash","above","0"],
@@ -51,7 +52,7 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
     const a = older.get(symbol), b = newer.get(symbol);
     const status = was.has(symbol) ? now.has(symbol) ? "Both" : "Baseline only" : "Loaded only";
     const item = {symbol,status,name:(b || a).name};
-    if (!a || !b || !id(a) || id(a)!==id(b)) {
+    if (!a || !b || !comparisonIssuer(a) || comparisonIssuer(a)!==comparisonIssuer(b)) {
       changes.identity.push({...item,reasons:[!a || !b ? "Listing absent in one universe" :
         "Issuer IDs differ or are unavailable. No comparison made."]});
       continue;
@@ -74,4 +75,27 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
     changes[bucket].push({...item,reasons:reasons.length ? reasons : ["Search scope changed"]});
   }
   return changes;
+}
+
+// Rank against the whole sector, even when the screen selects just one listing.
+function rankChanges(before,after,left,right,key) {
+  const newer = new Map(after.map(r=>[r.symbol,r]));
+  const was = new Set(left.map(r=>r.symbol)), now = new Set(right.map(r=>r.symbol));
+  const pairs = [];
+  for (const a of before) {
+    const b = newer.get(a.symbol);
+    if (b && a.sector && a.sector===b.sector && comparisonIssuer(a) &&
+        comparisonIssuer(a)===comparisonIssuer(b) &&
+        Number.isFinite(a[key]) && Number.isFinite(b[key])) pairs.push([a,b]);
+  }
+  const first = pairs.map(pair=>pair[0]), second = pairs.map(pair=>pair[1]);
+  const results = [];
+  for (const [a,b] of pairs) {
+    if (!was.has(a.symbol) || !now.has(a.symbol)) continue;
+    const saved = peerSummary(before,a,key), loaded = peerSummary(after,b,key);
+    if (!saved || !loaded) continue;
+    results.push({a,b,saved,loaded,delta:loaded.rank-saved.rank,
+      fixedSaved:peerSummary(first,a,key),fixedLoaded:peerSummary(second,b,key)});
+  }
+  return results.sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta) || x.a.symbol.localeCompare(y.a.symbol));
 }

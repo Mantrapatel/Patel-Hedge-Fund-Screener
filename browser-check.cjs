@@ -975,11 +975,31 @@ const fs = require("fs");
       assert.equal(await title(),"MSFT");
     };
     await compareRecord(pricedRevision,r=>!!r.bars);
+    await click(".replayChanges .rankChanges > summary");
+    const picks = p.locator(".rankChanges select");
+    await picks.first().selectOption("draw");
+    for (const symbol of ["AKAM","MSFT"]) {
+      await picks.last().selectOption(symbol);
+      const a = later.rows.find(r=>r.symbol===symbol), b = security(symbol);
+      const peers = (rows,target)=>rows.filter(r=>r.symbol!==symbol && r.sector===target.sector && Number.isFinite(r.draw));
+      const one = peers(later.rows,a), two = peers(companies,b);
+      const shared = (rows,other)=>rows.filter(r=>other.some(t=>r.symbol===t.symbol && Number(r.issuer)===Number(t.issuer)));
+      const expected = (rows,target)=>{
+        const score = rows.reduce((n,r)=>n+(r.draw<target.draw?1:r.draw===target.draw?0.5:0),0);
+        return (100*score/rows.length).toFixed(2)+" / 100 · "+rows.length+" peers";
+      };
+      assert.deepEqual(await p.locator(".rankTrack b").allTextContents(),[
+        expected(one,a),expected(two,b),expected(shared(one,two),a),expected(shared(two,one),b)]);
+      assert.ok((await p.innerText(".rankResult h4")).startsWith(symbol));
+      assert.equal(await title(),"MSFT");
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
     const category = key=>p.locator('.replayChanges [data-change="'+key+'"] .changeRow b').allTextContents();
     const lost = gaps.filter(r=>later.rows.some(a=>a.symbol===r.symbol && Number(a.issuer)===Number(r.issuer) && a.bars));
     for (const row of lost) assert.ok((await category("coverage")).includes(row.symbol));
     assert.deepEqual(await category("exited"),[]);
     await compareRecord(positiveRevision,r=>r.bars && r.move>0);
+    assert.equal(await p.locator(".rankTrack").count(),0);
     for (const [kind,pass] of [["entered",true],["exited",false]]) {
       const expected = companies.filter(r=>r.bars && (r.move>0)===pass && later.rows.some(a=>
         a.symbol===r.symbol && Number(a.issuer)===Number(r.issuer) && a.bars && (a.move>0)!==pass));

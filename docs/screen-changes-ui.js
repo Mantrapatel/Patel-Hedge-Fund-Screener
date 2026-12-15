@@ -170,6 +170,65 @@ const screenHistory = (() => {
     if (left.length===right.length && left.length===changes.retained)
       box.append(el("p","Screen membership is unchanged."));
   }
+  function rankPanel(before,after,left,right,retained) {
+    const panel = el("details",null,"rankChanges");
+    panel.append(el("summary","Sector ranks · compare the same peers"));
+    panel.addEventListener("toggle",()=>{
+      const metric = el("select"), ticker = el("select");
+      const result = el("div",null,"rankResult");
+      result.setAttribute("aria-live","polite");
+      for (const key of rankedMetrics) metric.add(new Option(screenFactors.get(key)[0],key));
+      metric.value = "move";
+      for (const [name,control] of [["Measure",metric],["Listing · change in full sector rank",ticker]]) {
+        const label = el("label",name);
+        label.append(control);
+        panel.append(label);
+      }
+      panel.append(result,el("p","Percentiles count lower values plus half of ties. Higher means a larger value, which can also mean more risk. Shared peers keep the same ticker, issuer and sector, but their values can change."));
+      let rows;
+      function draw() {
+        result.replaceChildren(el("small",rows.length+" of "+retained+" retained listings have values and at least five peers in the same sector in both editions."));
+        if (!rows.length) return;
+        const {a,b,saved,loaded,fixedSaved,fixedLoaded} = rows[ticker.selectedIndex];
+        const key = metric.value, [,unit,scale=1] = screenFactors.get(key);
+        const raw = row=>(row[key]/scale).toLocaleString("en-US",{maximumSignificantDigits:6})+unit;
+        result.append(el("h4",b.symbol+" · "+b.sector+" · "+raw(a)+" → "+raw(b)));
+        function track(label,stats) {
+          const bar = el("meter");
+          bar.max = 100;
+          bar.value = stats.rank;
+          bar.setAttribute("aria-label",label+" percentile");
+          const line = el("div",null,"rankTrack");
+          line.append(el("span",label),bar,el("b",stats.rank.toFixed(2)+" / 100 · "+stats.n+" peers"));
+          result.append(line);
+        }
+        result.append(el("strong","All available sector peers"));
+        track("Saved",saved);
+        track("Loaded",loaded);
+        result.append(el("strong","Shared peers only"));
+        if (fixedSaved && fixedLoaded) {
+          track("Saved",fixedSaved);
+          track("Loaded",fixedLoaded);
+        } else result.append(el("p","Fewer than five shared peers. Comparison unavailable."));
+      }
+      function refresh() {
+        const prior = ticker.value;
+        rows = rankChanges(before,after,left,right,metric.value);
+        ticker.replaceChildren();
+        for (const {a,delta} of rows) {
+          const points = Math.abs(delta)<0.005 ? "0.00" : delta.toFixed(2);
+          ticker.add(new Option(a.symbol+" · "+(Number(points)>0?"+":"")+points+" pts",a.symbol));
+        }
+        ticker.disabled = !rows.length;
+        if (rows.some(r=>r.a.symbol===prior)) ticker.value = prior;
+        draw();
+      }
+      metric.onchange = refresh;
+      ticker.onchange = draw;
+      refresh();
+    },{once:true});
+    return panel;
+  }
   function compareReplay(savedSource,record,left) {
     const box = el("details",null,"replayChanges");
     box.append(el("summary","Compare saved rules with loaded edition"));
@@ -192,6 +251,7 @@ const screenHistory = (() => {
       el("p","Both editions use the saved criteria, including any saved watchlist. Active filters stay unchanged."));
     if (controls.news==="has") box.append(el("p","SEC feed coverage is partial."));
     showChanges(box,changes,left,right,true);
+    if (changes.retained) box.append(rankPanel(before,data,left,right,changes.retained));
     return box;
   }
   return {init,render,priorChart,compareReplay};
