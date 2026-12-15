@@ -236,6 +236,7 @@ const fs = require("fs");
     await click("#mapNav");
     const baselineURL = "**/11b8243b00d7ac6dd0cc8c042292e22aa0ef990a/docs/daily.json";
     const gaps = companies.filter(r=>!r.bars);
+    const priorURL = r => "**/"+r.priorHistory.revision+"/docs/daily.json";
     for (const opt of ["unpriced","priced"]) {
       await p.selectOption("#trend",opt);
       const expected = companies.filter(r=>!!r.bars === (opt==="priced")).map(r=>r.symbol).sort();
@@ -246,15 +247,19 @@ const fs = require("fs");
           assert.equal(await title(),r.symbol);
           assert.equal(await p.locator("#detail .price, #detail svg").count(),0);
           assert.match(await p.innerText("#detail .priceGap"),/Price metrics withheld/);
-          if (edition.asOf <= "2026-12-11") continue;
+          if (!r.priorHistory) {
+            assert.equal(await p.locator(".priorChart").count(),0);
+            continue;
+          }
+          const historicalURL = priorURL(r);
           const inspect = ".priorChart > button";
           if (r===gaps[0]) {
-            await p.route(baselineURL,route=>route.fulfill({json:edition}),{times:1});
+            await p.route(historicalURL,route=>route.fulfill({json:edition}),{times:1});
             await click(inspect);
             await p.waitForSelector(".priorChart small:text('could not be verified')");
             assert.equal(await p.locator("#detail svg").count(),0);
           }
-          const [response] = await Promise.all([p.waitForResponse(baselineURL),click(inspect)]);
+          const [response] = await Promise.all([p.waitForResponse(historicalURL),click(inspect)]);
           const old = await response.json();
           const match = old.rows.find(x=>x.symbol===r.symbol && Number(x.issuer)===Number(r.issuer));
           if (!match?.bars) {
@@ -264,7 +269,7 @@ const fs = require("fs");
           await p.waitForSelector(".priorChart svg");
           assert.equal(await p.getAttribute(".priorChart svg","aria-label"),r.symbol+" price with dotted SMA5");
           assert.equal(await p.getAttribute(".priorChart > a","href"),match.source);
-          assert.match(await p.innerText(".priorChart .study-readout"),/2026-12-11/);
+          assert.ok((await p.innerText(".priorChart .study-readout")).includes(r.priorHistory.asOf));
           assert.equal(await p.locator("#detail .price").count(),0);
           await click(".priorChart .controls button:last-child");
           const peers = old.rows.filter(x=>x.symbol!==r.symbol && x.sector===match.sector &&
@@ -273,15 +278,16 @@ const fs = require("fs");
           await click(inspect);
           assert.equal(await p.locator(".priorChart svg").count(),0);
         }
-        if (gaps.length>1 && edition.asOf>"2026-12-11") {
+        if (gaps.length>1 && gaps.at(-1).priorHistory) {
+          const historicalURL = priorURL(gaps.at(-1));
           let resume;
-          await p.route(baselineURL,async route=>{
+          await p.route(historicalURL,async route=>{
             await new Promise(resolve=>{resume=resolve;});
             await route.continue();
           },{times:1});
-          await Promise.all([p.waitForRequest(baselineURL),click(".priorChart > button")]);
+          await Promise.all([p.waitForRequest(historicalURL),click(".priorChart > button")]);
           await p.fill("#query",gaps[0].symbol);
-          const pending = p.waitForResponse(baselineURL);
+          const pending = p.waitForResponse(historicalURL);
           resume();
           await (await pending).finished();
           assert.equal(await title(),gaps[0].symbol);

@@ -235,3 +235,45 @@ class DailyTests(unittest.TestCase):
     def test_incomplete_feed(self):
         with self.assertRaisesRegex(ValueError,'common closes'):
             build({}, {}, dict.fromkeys(range(503)), {}, {}, {}, datetime.now(NY))
+
+class PriorHistoryTests(unittest.TestCase):
+    def test_gap_lifecycle(self):
+        from refresh import retain_history
+        def snapshot(day, priced=False, issuer="007", symbol="TEST"):
+            row = dict(symbol=symbol, issuer=issuer)
+            if priced:
+                row.update(source="test-source", bars=[[day, 11]])
+            return dict(asOf=day, rows=[row], sources={"prices":{"url":"test-source"}})
+
+        def advance(previous, current, revision="a"*40):
+            raw = json.dumps(previous).encode()
+            retain_history(current, raw, revision)
+            return current["rows"][0].get("priorHistory")
+
+        priced = snapshot("2026-12-10", True)
+        gap = snapshot("2026-12-11", issuer="7")
+        ref = advance(priced, gap)
+        self.assertEqual(ref["sha256"], hashlib.sha256(json.dumps(priced).encode()).hexdigest())
+        self.assertEqual(ref["revision"], "a"*40)
+        self.assertNotIn("bars", gap["rows"][0])
+        self.assertNotIn("close", gap["rows"][0])
+        second = snapshot("2026-12-14")
+        self.assertEqual(advance(gap, second, "b"*40), ref)
+        restored = snapshot("2026-12-15", True)
+        self.assertIsNone(advance(second, restored))
+        latest = advance(restored, snapshot("2026-12-16"), "c"*40)
+        self.assertEqual(latest["asOf"], "2026-12-15")
+        self.assertEqual(latest["revision"], "c"*40)
+        for old in (priced, gap):
+            self.assertIsNone(advance(old, snapshot("2026-12-14", issuer="8")))
+            self.assertIsNone(advance(old, snapshot("2026-12-14", symbol="OTHER")))
+        self.assertIsNone(advance(priced, snapshot("2026-12-10")))
+        self.assertIsNone(advance(priced, snapshot("2026-12-11"), "bad"))
+        priced["rows"][0]["source"] = "unrelated"
+        self.assertIsNone(advance(priced, snapshot("2026-12-11")))
+
+    def test_unpublished_history_refused(self):
+        from refresh import published_history
+        with patch("refresh.subprocess.check_output", side_effect=["a"*40,b"published"]):
+            with self.assertRaisesRegex(ValueError, "differs"):
+                published_history({}, b"edited")

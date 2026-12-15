@@ -12,19 +12,19 @@ const screenHistory = (() => {
     $("clearBaseline").disabled = true;
     status("");
   }
-  async function readSource(file) {
+  async function readSource(file, url = reference, expectedHash = digest) {
     let bytes;
     if (file) {
       if (file.size > 15000000) throw Error();
       bytes = await file.arrayBuffer();
     } else {
-      const response = await fetch(reference,{credentials:"omit",signal:AbortSignal.timeout(20000)});
+      const response = await fetch(url,{credentials:"omit",signal:AbortSignal.timeout(20000)});
       if (!response.ok) throw Error();
       bytes = await response.arrayBuffer();
     }
     const hash = await crypto.subtle.digest("SHA-256",bytes);
     const fingerprint = Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-    if (!file && fingerprint !== digest) throw Error();
+    if (!file && fingerprint !== expectedHash) throw Error();
     const source = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
     verifyEdition(source);
     return {source, fingerprint};
@@ -32,17 +32,22 @@ const screenHistory = (() => {
 
   // This view never uses an uploaded baseline or modifies the current screen.
   function priorChart(row) {
+    const ref = row.priorHistory;
+    if (!ref || !/^[a-f0-9]{40}$/.test(ref.revision) || !/^[a-f0-9]{64}$/.test(ref.sha256) ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(ref.asOf) || ref.asOf >= edition.asOf)
+      return el("small","No verified earlier chart available.");
+    const url = "https://raw.githubusercontent.com/Mantrapatel/Patel-Stock-Universe/"+ref.revision+"/docs/daily.json";
     const host = el("section",null,"priorChart");
     const status = el("small");
     status.setAttribute("role","status");
-    const show = button("Inspect Dec 11, 2026 history", async () => {
+    const show = button("Inspect history through "+ref.asOf, async () => {
       show.disabled = true;
       status.textContent = "Checking published history…";
       try {
-        const {source} = await readSource(null);
+        const {source} = await readSource(null,url,ref.sha256);
         if (!host.isConnected || current !== row) return;
         const prior = source.rows.find(r=>r.symbol === row.symbol);
-        if (!prior?.bars || source.asOf !== "2026-12-11" || source.asOf >= edition.asOf ||
+        if (!prior?.bars || source.asOf !== ref.asOf || source.asOf >= edition.asOf ||
             !Number(row.issuer) ||
             String(prior.issuer).replace(/^0+/,"") !== String(row.issuer).replace(/^0+/,"")) {
           status.textContent = "No earlier price series matched this ticker and issuer.";
