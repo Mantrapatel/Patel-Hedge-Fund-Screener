@@ -234,6 +234,7 @@ const fs = require("fs");
     assert.equal(await title(), "AVGO");
     await click("#reset");
     await click("#mapNav");
+    const baselineURL = "**/11b8243b00d7ac6dd0cc8c042292e22aa0ef990a/docs/daily.json";
     const gaps = companies.filter(r=>!r.bars);
     for (const opt of ["unpriced","priced"]) {
       await p.selectOption("#trend",opt);
@@ -245,6 +246,46 @@ const fs = require("fs");
           assert.equal(await title(),r.symbol);
           assert.equal(await p.locator("#detail .price, #detail svg").count(),0);
           assert.match(await p.innerText("#detail .priceGap"),/Price metrics withheld/);
+          if (edition.asOf <= "2026-12-11") continue;
+          const inspect = ".priorChart > button";
+          if (r===gaps[0]) {
+            await p.route(baselineURL,route=>route.fulfill({json:edition}),{times:1});
+            await click(inspect);
+            await p.waitForSelector(".priorChart small:text('could not be verified')");
+            assert.equal(await p.locator("#detail svg").count(),0);
+          }
+          const [response] = await Promise.all([p.waitForResponse(baselineURL),click(inspect)]);
+          const old = await response.json();
+          const match = old.rows.find(x=>x.symbol===r.symbol && Number(x.issuer)===Number(r.issuer));
+          if (!match?.bars) {
+            await p.waitForSelector(".priorChart small:text('No earlier price')");
+            continue;
+          }
+          await p.waitForSelector(".priorChart svg");
+          assert.equal(await p.getAttribute(".priorChart svg","aria-label"),r.symbol+" price with dotted SMA5");
+          assert.equal(await p.getAttribute(".priorChart > a","href"),match.source);
+          assert.match(await p.innerText(".priorChart .study-readout"),/2026-12-11/);
+          assert.equal(await p.locator("#detail .price").count(),0);
+          await click(".priorChart .controls button:last-child");
+          const peers = old.rows.filter(x=>x.symbol!==r.symbol && x.sector===match.sector &&
+            x.bars?.length>=match.bars.length).length;
+          if (peers>=5) assert.ok((await p.innerText(".priorChart")).includes(peers+" sector peers"));
+          await click(inspect);
+          assert.equal(await p.locator(".priorChart svg").count(),0);
+        }
+        if (gaps.length>1 && edition.asOf>"2026-12-11") {
+          let resume;
+          await p.route(baselineURL,async route=>{
+            await new Promise(resolve=>{resume=resolve;});
+            await route.continue();
+          },{times:1});
+          await Promise.all([p.waitForRequest(baselineURL),click(".priorChart > button")]);
+          await p.fill("#query",gaps[0].symbol);
+          const pending = p.waitForResponse(baselineURL);
+          resume();
+          await (await pending).finished();
+          assert.equal(await title(),gaps[0].symbol);
+          assert.equal(await p.locator(".priorChart svg").count(),0);
         }
         await p.fill("#query","AVGO");
         assert.equal(await title(),"No selection");
@@ -472,7 +513,6 @@ const fs = require("fs");
     // The slower network request must not replace a newer user-selected file.
     let releaseBaseline;
     const delayed = new Promise(resolve=>{releaseBaseline=resolve;});
-    const baselineURL = "**/11b8243b00d7ac6dd0cc8c042292e22aa0ef990a/docs/daily.json";
     await p.route(baselineURL,async route=>{
       await delayed;
       await route.fulfill({status:503,body:"unavailable"});

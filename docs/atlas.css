@@ -555,3 +555,7 @@ form { float: right }
 #edition summary.behind { color: var(--violet); font-weight: 650 }
 #edition [role=status] { display: block; margin-block: 8px; line-height: 1.45 }
 #edition button { min-height: 44px }
+
+.priorChart { border-left: 3px solid var(--fade); padding-left: 12px; margin-block: 14px }
+.priorChart > small, .priorChart > a { display: block; margin-block: 8px; overflow-wrap: anywhere }
+.priorChart > button { min-height: 44px; white-space: normal }

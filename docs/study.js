@@ -1,4 +1,4 @@
-function chart(r) {
+function chart(r, cohort = data) {
   const host = el("section", null, "study");
   const bar = el("div", null, "line");
   const label = el("span", "SESSION LENS", "label");
@@ -28,7 +28,7 @@ function chart(r) {
   let relative = false,
     study;
   function render(compare) {
-    study = sessionStudy(data, r, Number(range.value));
+    study = sessionStudy(cohort, r, Number(range.value));
     const { points, enough } = study;
     relative = compare && enough;
     peers.disabled = !enough;

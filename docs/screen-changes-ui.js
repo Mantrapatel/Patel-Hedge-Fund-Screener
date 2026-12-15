@@ -12,28 +12,71 @@ const screenHistory = (() => {
     $("clearBaseline").disabled = true;
     status("");
   }
+  async function readSource(file) {
+    let bytes;
+    if (file) {
+      if (file.size > 15000000) throw Error();
+      bytes = await file.arrayBuffer();
+    } else {
+      const response = await fetch(reference,{credentials:"omit",signal:AbortSignal.timeout(20000)});
+      if (!response.ok) throw Error();
+      bytes = await response.arrayBuffer();
+    }
+    const hash = await crypto.subtle.digest("SHA-256",bytes);
+    const fingerprint = Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+    if (!file && fingerprint !== digest) throw Error();
+    const source = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
+    verifyEdition(source);
+    return {source, fingerprint};
+  }
+
+  // This view never uses an uploaded baseline or modifies the current screen.
+  function priorChart(row) {
+    const host = el("section",null,"priorChart");
+    const status = el("small");
+    status.setAttribute("role","status");
+    const show = button("Inspect Dec 11, 2026 history", async () => {
+      show.disabled = true;
+      status.textContent = "Checking published history…";
+      try {
+        const {source} = await readSource(null);
+        if (!host.isConnected || current !== row) return;
+        const prior = source.rows.find(r=>r.symbol === row.symbol);
+        if (!prior?.bars || source.asOf !== "2026-12-11" || source.asOf >= edition.asOf ||
+            !Number(row.issuer) ||
+            String(prior.issuer).replace(/^0+/,"") !== String(row.issuer).replace(/^0+/,"")) {
+          status.textContent = "No earlier price series matched this ticker and issuer.";
+          return;
+        }
+        const plot = chart(prior,source.rows);
+        host.replaceChildren(
+          el("strong",prior.symbol+" · Historical prices through "+source.asOf),
+          el("small","CIK "+prior.issuer+" · Chart and sector peers use the earlier snapshot only. Current metrics stay unavailable."),
+          plot,link("Historical price source",prior.source),
+          button("Close history",()=>{
+            host.replaceChildren(show,status);
+            status.textContent = "";
+            show.focus();
+          })
+        );
+      } catch {
+        status.textContent = "History could not be verified. Try again.";
+      } finally {
+        show.disabled = false;
+      }
+    });
+    host.append(show,status);
+    return host;
+  }
+
   async function load(file) {
     clear();
     const token = sequence;
     $("clearBaseline").disabled = false;
     status("Checking baseline…");
     try {
-      let bytes;
-      if (file) {
-        if (file.size > 15000000) throw Error();
-        bytes = await file.arrayBuffer();
-      } else {
-        const response = await fetch(reference,{credentials:"omit",signal:AbortSignal.timeout(20000)});
-        if (!response.ok) throw Error();
-        bytes = await response.arrayBuffer();
-      }
+      const {source, fingerprint} = await readSource(file);
       if (token !== sequence) return;
-      const hash = await crypto.subtle.digest("SHA-256",bytes);
-      if (token !== sequence) return;
-      const fingerprint = Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
-      if (!file && fingerprint !== digest) throw Error();
-      const source = JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
-      verifyEdition(source);
       const metrics = [...screenFactors.keys()].filter(k=>!k.endsWith("Rank"));
       if (source.asOf > edition.asOf || source.rows.some(r =>
           metrics.some(k=>r[k]!=null && !Number.isFinite(r[k])) ||
@@ -118,5 +161,5 @@ const screenHistory = (() => {
     if (left.length===right.length && left.length===changes.retained)
       box.append(el("p","Screen membership is unchanged."));
   }
-  return {init,render};
+  return {init,render,priorChart};
 })();

@@ -508,6 +508,8 @@ function detail() {
         priceGapReason(r) + " Price metrics withheld.", "priceGap",
       ),
     );
+  if (!archived && !r.bars && edition.asOf > "2026-12-11")
+    d.append(screenHistory.priorChart(r));
   function stats(keys) {
     const box = el("div", null, "stats");
     for (const k of keys) {
