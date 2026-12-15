@@ -20,3 +20,5 @@
   #portfolioActions { margin-inline: 12px; }
   #portfolioActions button { flex: 1 1 auto; font-size: 12px; }
 }
+.weightPreview { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; border-top: 1px solid var(--line); padding: 8px 0 }
+#portfolioStatus button { margin: 8px 8px 0 0; min-height: 44px }

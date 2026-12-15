@@ -144,6 +144,7 @@ function showEdition(snapshot) {
   );
   choice.href = archived ? "./" : "?archive=1";
   if (archived) {
+    $("weightHelp").hidden = true;
     stamp.textContent = "ARCHIVE · 06 OCT 2026";
     box.append(
       el(

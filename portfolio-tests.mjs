@@ -37,3 +37,27 @@ for (const source of ["daily", "screen"]) {
     }
   });
 }
+
+test("Earlier baskets propose weights only for the same issuer and listing",()=>{
+  const {earlierWeights} = context.module.exports;
+  const past = JSON.parse(fs.readFileSync("docs/daily.json"));
+  const rows = past.rows.filter(r=>r.bars).slice(0,2);
+  const record = portfolioRecord(rows,[31,70],past,"daily");
+  const now = {asOf:"2099-12-30",rows:rows.map(({symbol,issuer})=>({symbol,issuer}))};
+  const proposed = earlierWeights(JSON.stringify(record),now);
+  assert.deepEqual([...proposed.weights],[31,70]);
+  assert.equal(proposed.items[0],now.rows[0]);
+  assert.equal(proposed.items[0].bars,undefined);
+  assert.equal(portfolioRecord(proposed.items,proposed.weights,now,"daily"),null);
+  for (const change of [
+    x=>x.holdings[0].issuer="9999999999", x=>x.holdings[0].weight=0,
+    x=>x.holdings[0].bars.pop(), x=>x.model.change++, x=>x.edition="screen",
+    x=>x.holdings.push(x.holdings[0]), x=>x.asOf="2026-02-31"
+  ]) {
+    const altered=structuredClone(record);
+    change(altered);
+    assert.throws(()=>earlierWeights(JSON.stringify(altered),now));
+  }
+  assert.throws(()=>earlierWeights(JSON.stringify(record),past));
+  assert.throws(()=>earlierWeights(JSON.stringify(record),{...now,rows:now.rows.slice(1)}));
+});

@@ -36,12 +36,15 @@ function renderBasket() {
     const values = inputs.map((input) => input.valueAsNumber);
     const model = basket(items, values);
     if (!model) {
+      const missing = items.filter((r,i)=>values[i]>0 && !r.bars).map(r=>r.symbol);
       result.append(
         el(
           "p",
           values.every((v) => v === 0)
             ? "Set at least one positive weight."
-            : "Matching price history unavailable. Set the missing security’s weight to zero or remove it.",
+            : missing.length
+              ? "Missing price history · "+missing.join(", ")+". Set these weights to zero or remove the stocks."
+              : "The selected stocks need at least five matching closes. Review the holdings.",
         ),
       );
       return;

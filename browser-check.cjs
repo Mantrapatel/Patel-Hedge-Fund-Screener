@@ -538,6 +538,46 @@ const fs = require("fs");
 
     await click("#screenDesk > summary");
     await click("#reset");
+    if (priorEdition.asOf < edition.asOf) {
+      await click("#compareNav");
+      await p.selectOption("#addHolding","MSFT");
+      const earlierFile = async symbols => {
+        const priorRows = symbols.map(symbol=>priorEdition.rows.find(r=>r.symbol===symbol));
+        const text = await p.evaluate(({rows,asOf})=>
+          JSON.stringify(portfolioRecord(rows,[30,70],{asOf},"daily")),
+          {rows:priorRows,asOf:priorEdition.asOf});
+        await p.setInputFiles("#loadPortfolio",{name:"earlier.json",mimeType:"application/json",buffer:Buffer.from(text)});
+        await p.waitForSelector(".weightPreview");
+      };
+      const apply = "#portfolioStatus button:first-of-type";
+      await earlierFile(["AVGO","AAPL"]);
+      assert.match(await p.innerText("#compare"),/MSFT/);
+      await click("#portfolioStatus button:last-of-type");
+      assert.match(await p.innerText("#compare"),/MSFT/);
+      await earlierFile(["AVGO","AAPL"]);
+      await click(apply);
+      const updated = JSON.parse(fs.readFileSync(await saveReport("#savePortfolio"),"utf8"));
+      assert.equal(updated.asOf,edition.asOf);
+      assert.deepEqual(updated.holdings.map(h=>h.weight),[30,70]);
+      assert.deepEqual(updated.holdings[0].bars,security("AVGO").bars);
+      const gap = gaps.find(r=>priorEdition.rows.some(old=>old.symbol===r.symbol && old.bars && Number(old.issuer)===Number(r.issuer)));
+      if (gap) {
+        await earlierFile(["AVGO",gap.symbol]);
+        assert.match(await p.innerText("#portfolioStatus"),/No price history/);
+        await p.locator("#basket input").first().fill("21");
+        assert.equal(await p.locator(".weightPreview").count(),0);
+        await earlierFile(["AVGO",gap.symbol]);
+        await click(apply);
+        assert.ok((await p.innerText("#basket")).includes(gap.symbol));
+        assert.equal(await p.locator(".benchmark, .risk-panel, .drawdowns").count(),0);
+        assert.equal(await p.locator("#portfolioActions").isVisible(),false);
+        await p.locator("#basket input").last().fill("0");
+        assert.equal(await p.locator("#portfolioActions").isVisible(),true);
+        assert.equal(await p.locator(".benchmark").count(),1);
+      }
+      await click("#clear");
+      await click("#mapNav");
+    }
     await p.fill("#query", "XXXXX");
     assert.equal(await p.locator("#detail h2").innerText(), "No selection");
     await click("#reset");
