@@ -20,9 +20,32 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
     const [key,op,value] = quick[option];
     checks.push({key,op,value});
   }
+  // A changed percentile rule may depend on which listings have measurements.
+  // Keep actual membership intact and retest only that rule with shared peers.
+  const comparisons = new Map();
+  function crossing(a,b,rule) {
+    if (a.sector!==b.sector) return "Sector changed · shared comparison withheld";
+    const key = rule.key.slice(0,-4);
+    if (!comparisons.has(key)) {
+      const targets = before.filter(row=>was.has(row.symbol)!==now.has(row.symbol));
+      const pairs = rankChanges(before,after,targets,targets,key);
+      comparisons.set(key,new Map(pairs.map(pair=>[pair.a.symbol,pair])));
+    }
+    const pair = comparisons.get(key)?.get(a.symbol);
+    if (!pair) return "Shared comparison unavailable";
+    const {saved,loaded,fixedSaved:first,fixedLoaded:last} = pair;
+    const [,unit,scale=1] = screenFactors.get(key);
+    const value = row=>(row[key]/scale).toLocaleString("en-US",{maximumSignificantDigits:7})+unit;
+    const raw = a[key]===b[key] ? "Unchanged at "+value(a) : value(a)+" → "+value(b);
+    const counts = raw+" · "+saved.n+" → "+loaded.n+" sector peers";
+    if (!first || !last) return counts+" · Fewer than five shared peers";
+    const pass = stats=>passes(stats.rank,rule) ? "pass" : "fail";
+    return counts+" · "+first.n+" shared peers · "+first.rank.toFixed(2)+" ("+pass(first)+
+      ") → "+last.rank.toFixed(2)+" ("+pass(last)+")";
+  }
   function explain(a,b) {
     const reasons = [];
-    let missing = false;
+    let missing = false, rankCrossing = false;
     if (["priced","unpriced"].includes(controls.trend) && !!a.bars !== !!b.bars) {
       reasons.push(b.bars ? "Price history became available" : "Price history became unavailable");
       missing = true;
@@ -33,6 +56,10 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
       const [name,unit] = screenFactors.get(rule.key);
       const show = v => v === null ? "unavailable" : v + unit;
       reasons.push(name+" "+screenOperators.get(rule.op)[0]+" "+rule.value+unit+" · "+show(x)+" → "+show(y));
+      if (rule.key.endsWith("Rank") && x!==null && y!==null) {
+        rankCrossing = true;
+        reasons.push(crossing(a,b,rule));
+      }
       missing ||= x === null || y === null;
     }
     if (controls.sector && a.sector !== b.sector) reasons.push(a.sector+" → "+b.sector);
@@ -46,7 +73,7 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
       reasons.push("Company posts · "+(a.roomCheck?.state || "uncovered")+" → "+(b.roomCheck?.state || "uncovered"));
       missing = true;
     }
-    return {missing,reasons};
+    return {missing,reasons,rankCrossing};
   }
   for (const symbol of [...new Set([...was,...now])].sort()) {
     const a = older.get(symbol), b = newer.get(symbol);
@@ -70,7 +97,8 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
       if (reasons.length) changes.revised.push({...item,reasons});
       continue;
     }
-    const {missing,reasons} = explain(a,b);
+    const {missing,reasons,rankCrossing} = explain(a,b);
+    if (rankCrossing) item.rankCrossing = true;
     const bucket = missing ? "coverage" : now.has(symbol) ? "entered" : "exited";
     changes[bucket].push({...item,reasons:reasons.length ? reasons : ["Search scope changed"]});
   }

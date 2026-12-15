@@ -151,6 +151,8 @@ const screenHistory = (() => {
       totals.append(stat);
     }
     box.append(totals);
+    if ([...changes.entered,...changes.exited,...changes.coverage].some(item=>item.rankCrossing))
+      box.append(el("p","Shared peers have the same ticker, issuer and sector and a value in both editions. Pass and fail retest only the indicated rule at full precision. Screen membership uses all available peers."));
     if (!savedScreen) renderFilingChanges(box, filingChanges(baseline,edition,left,right));
     for (const [key,title] of [["entered","Entered"],["exited","Exited"],["coverage","Coverage changed"],
         ["identity","Listing or issuer changed"],["revised","Still matched · close, filing date or SEC links changed"]]) {

@@ -186,3 +186,22 @@ test("Fixed peers isolate coverage changes even with equal sector sizes and ties
     assert.equal(compare().length,0);
   }
 });
+
+test("Percentile exits can disappear with shared peers without changing screen membership",()=>{
+  const before = [3,1,2,3,4,5,0].map((move,i)=>({symbol:"S"+i,issuer:String(i+1),sector:"A",move,filings:[]}));
+  const after = before.map(r=>({...r}));
+  after[6].issuer="99";
+  after[6].move=7;
+  const compare = (left,right,op="min")=>{
+    const rules = [rule("moveRank",op,"50")];
+    for (const rows of [left,right]) context.indexSectorRanks(rows);
+    return screenChanges(left,right,applyRules(left,rules).matches,applyRules(right,rules).matches,rules,{});
+  };
+  const reason = items=>items.find(r=>r.symbol==="S0").reasons.join(" ");
+  assert.match(reason(compare(before,after).exited),/Unchanged at 3%.*5 shared peers · 50.00 \(pass\) → 50.00 \(pass\)/);
+  assert.match(reason(compare(after,before,"above").entered),/50.00 \(fail\) → 50.00 \(fail\)/);
+  after[1].issuer="88";
+  assert.match(reason(compare(before,after).exited),/Fewer than five shared peers/);
+  after[0].move=null;
+  assert.doesNotMatch(reason(compare(before,after).coverage),/shared peers/);
+});

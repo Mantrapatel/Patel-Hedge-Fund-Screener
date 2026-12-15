@@ -412,8 +412,8 @@ const fs = require("fs");
       assert.ok(await p.locator("#screenDesk").evaluate(d=>d.scrollWidth<=d.clientWidth+1));
       if (!process.argv[2]) await p.locator("#screenAudit").screenshot({path:"/tmp/psu112-"+width+".png"});
     }
-    const rankOf = (row,key) => {
-      const other = companies.filter(x => x.sector === row.sector && row !== x && Number.isFinite(x[key]));
+    const rankOf = (row,key,universe=companies) => {
+      const other = universe.filter(x => x.sector === row.sector && row !== x && Number.isFinite(x[key]));
       if (other.length < 5 || !Number.isFinite(row[key])) return null;
       const lower = other.filter(x => x[key] < row[key]).length;
       const tied = other.filter(x => x[key] === row[key]).length;
@@ -891,6 +891,10 @@ const fs = require("fs");
     await p.locator(".ruleRow select").last().selectOption("above");
     await p.fill(".ruleRow input","0");
     const positiveRevision = await saveReport("#recordDownload");
+    await p.locator(".ruleRow select").first().selectOption("drawRank");
+    await p.locator(".ruleRow select").last().selectOption("min");
+    await p.fill(".ruleRow input","50");
+    const percentileRevision = await saveReport("#recordDownload");
     await click("#clearRules");
     await p.selectOption("#trend","");
     await p.fill("#query","AAPL");
@@ -998,6 +1002,24 @@ const fs = require("fs");
     const lost = gaps.filter(r=>later.rows.some(a=>a.symbol===r.symbol && Number(a.issuer)===Number(r.issuer) && a.bars));
     for (const row of lost) assert.ok((await category("coverage")).includes(row.symbol));
     assert.deepEqual(await category("exited"),[]);
+    await compareRecord(percentileRevision,r=>r.bars &&
+      rankOf(r,"draw",companies.includes(r)?companies:later.rows)?.rank>=50);
+    const sharedRows = (rows,other)=>rows.filter(a=>Number.isFinite(a.draw) && other.some(b=>
+      a.symbol===b.symbol && Number(a.issuer)===Number(b.issuer) && a.sector===b.sector && Number.isFinite(b.draw)));
+    const oldShared = sharedRows(later.rows,companies), newShared = sharedRows(companies,later.rows);
+    for (const kind of ["entered","exited"]) {
+      const group = p.locator('.replayChanges [data-change="'+kind+'"]');
+      if (!await group.count()) continue;
+      await group.locator("summary").click();
+      for (const row of await group.locator(".changeRow").all()) {
+        const symbol = await row.locator("b").innerText();
+        const stats = rows=>rankOf(rows.find(r=>r.symbol===symbol),"draw",rows);
+        const x = stats(oldShared), y = stats(newShared);
+        const describe = s=>s.rank.toFixed(2)+(s.rank>=50?" (pass)":" (fail)");
+        if (x && y) assert.ok((await row.innerText()).includes(x.n+" shared peers · "+describe(x)+" → "+describe(y)));
+      }
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
     await compareRecord(positiveRevision,r=>r.bars && r.move>0);
     assert.equal(await p.locator(".rankTrack").count(),0);
     for (const [kind,pass] of [["entered",true],["exited",false]]) {
