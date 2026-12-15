@@ -205,3 +205,28 @@ test("Percentile exits can disappear with shared peers without changing screen m
   after[0].move=null;
   assert.doesNotMatch(reason(compare(before,after).coverage),/shared peers/);
 });
+
+test("Peer coverage separates missing metrics, sector moves, ticker loss and issuer conflicts",()=>{
+  const a = Array.from({length:12},(_,i)=>({symbol:"T"+i,issuer:String(i+1),sector:"A",draw:i}));
+  const b = a.map(r=>({...r}));
+  b[1].issuer="002";
+  b[6].draw=null;
+  a[7].draw=null;
+  b[8].sector="B";
+  b[9].issuer="777";
+  b[10].issuer="0";
+  b.pop();
+  const [pair] = context.rankChanges(a,b,[a[0]],[b[0]],"draw");
+  assert.equal(pair.fixedSaved.n,5);
+  assert.deepEqual([...pair.peerNotes].sort(),[
+    "Prior peers only (value missing in loaded edition) · T6",
+    "Loaded peers only (value missing in prior edition) · T7",
+    "Prior peers only (different sector) · T8",
+    "Prior peers only (different issuer) · T9",
+    "Loaded peers only (different issuer) · T9",
+    "Prior peers only (issuer unverified) · T10",
+    "Loaded peers only (issuer unverified) · T10",
+    "Prior peers only (ticker absent from loaded edition) · T11",
+  ].sort());
+  assert.equal(context.rankChanges(a,a,a,a,"draw")[0].peerNotes.length,0);
+});

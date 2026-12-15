@@ -191,7 +191,7 @@ const screenHistory = (() => {
       function draw() {
         result.replaceChildren(el("small",rows.length+" of "+retained+" retained listings have values and at least five peers in the same sector in both editions."));
         if (!rows.length) return;
-        const {a,b,saved,loaded,fixedSaved,fixedLoaded} = rows[ticker.selectedIndex];
+        const {a,b,saved,loaded,fixedSaved,fixedLoaded,peerNotes} = rows[ticker.selectedIndex];
         const key = metric.value, [,unit,scale=1] = screenFactors.get(key);
         const raw = row=>(row[key]/scale).toLocaleString("en-US",{maximumSignificantDigits:6})+unit;
         result.append(el("h4",b.symbol+" · "+b.sector+" · "+raw(a)+" → "+raw(b)));
@@ -207,6 +207,7 @@ const screenHistory = (() => {
         result.append(el("strong","All available sector peers"));
         track("Saved",saved);
         track("Loaded",loaded);
+        for (const note of peerNotes) result.append(el("p",note,"peerChange"));
         result.append(el("strong","Shared peers only"));
         if (fixedSaved && fixedLoaded) {
           track("Saved",fixedSaved);

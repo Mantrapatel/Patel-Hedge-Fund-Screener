@@ -982,7 +982,7 @@ const fs = require("fs");
     await click(".replayChanges .rankChanges > summary");
     const picks = p.locator(".rankChanges select");
     await picks.first().selectOption("draw");
-    for (const symbol of ["AKAM","MSFT"]) {
+    for (const symbol of ["AKAM","COST","MSFT"]) {
       await picks.last().selectOption(symbol);
       const a = later.rows.find(r=>r.symbol===symbol), b = security(symbol);
       const peers = (rows,target)=>rows.filter(r=>r.symbol!==symbol && r.sector===target.sector && Number.isFinite(r.draw));
@@ -994,6 +994,11 @@ const fs = require("fs");
       };
       assert.deepEqual(await p.locator(".rankTrack b").allTextContents(),[
         expected(one,a),expected(two,b),expected(shared(one,two),a),expected(shared(two,one),b)]);
+      const priorMissing = one.filter(peer=>companies.some(r=>r.symbol===peer.symbol &&
+        Number(r.issuer)===Number(peer.issuer) && r.sector===peer.sector && !Number.isFinite(r.draw)));
+      const notes = await p.locator(".rankResult .peerChange").allTextContents();
+      assert.deepEqual(notes.filter(note=>note.startsWith("Prior peers only (value missing in loaded edition)")),
+        priorMissing.length?["Prior peers only (value missing in loaded edition) · "+priorMissing.map(r=>r.symbol).sort().join(", ")]:[]);
       assert.ok((await p.innerText(".rankResult h4")).startsWith(symbol));
       assert.equal(await title(),"MSFT");
       assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
@@ -1013,6 +1018,8 @@ const fs = require("fs");
       await group.locator("summary").click();
       for (const row of await group.locator(".changeRow").all()) {
         const symbol = await row.locator("b").innerText();
+        if (edition.asOf==="2026-12-14" && symbol==="COST" && !Number.isFinite(security("HRL")?.draw))
+          assert.ok((await row.innerText()).includes("Prior peers only (value missing in loaded edition) · HRL"));
         const stats = rows=>rankOf(rows.find(r=>r.symbol===symbol),"draw",rows);
         const x = stats(oldShared), y = stats(newShared);
         const describe = s=>s.rank.toFixed(2)+(s.rank>=50?" (pass)":" (fail)");

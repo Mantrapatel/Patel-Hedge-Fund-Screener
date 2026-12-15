@@ -37,7 +37,7 @@ function screenChanges(before, after, left, right, rules, controls, feedsPresent
     const [,unit,scale=1] = screenFactors.get(key);
     const value = row=>(row[key]/scale).toLocaleString("en-US",{maximumSignificantDigits:7})+unit;
     const raw = a[key]===b[key] ? "Unchanged at "+value(a) : value(a)+" → "+value(b);
-    const counts = raw+" · "+saved.n+" → "+loaded.n+" sector peers";
+    const counts = [raw,saved.n+" → "+loaded.n+" sector peers",...pair.peerNotes].join(" · ");
     if (!first || !last) return counts+" · Fewer than five shared peers";
     const pass = stats=>passes(stats.rank,rule) ? "pass" : "fail";
     return counts+" · "+first.n+" shared peers · "+first.rank.toFixed(2)+" ("+pass(first)+
@@ -116,13 +116,36 @@ function rankChanges(before,after,left,right,key) {
         comparisonIssuer(a)===comparisonIssuer(b) &&
         Number.isFinite(a[key]) && Number.isFinite(b[key])) pairs.push([a,b]);
   }
+  // Every target is shared, so one exclusion list applies to its whole sector.
+  const shared = new Set(pairs.map(([a])=>a.symbol));
+  const notes = new Map();
+  function recordPeers(rows,other,side,opposite) {
+    for (const row of rows) {
+      if (shared.has(row.symbol) || !row.sector || !Number.isFinite(row[key])) continue;
+      const match = other.get(row.symbol);
+      const reason = !match ? "ticker absent from "+opposite :
+        !comparisonIssuer(row) || !comparisonIssuer(match) ? "issuer unverified" :
+        comparisonIssuer(row)!==comparisonIssuer(match) ? "different issuer" :
+        row.sector!==match.sector ? "different sector" : "value missing in "+opposite;
+      if (!notes.has(row.sector)) notes.set(row.sector,new Map());
+      const sector = notes.get(row.sector);
+      const label = side+" ("+reason+")";
+      if (!sector.has(label)) sector.set(label,[]);
+      sector.get(label).push(row.symbol);
+    }
+  }
+  recordPeers(before,newer,"Prior peers only","loaded edition");
+  recordPeers(after,new Map(before.map(r=>[r.symbol,r])),"Loaded peers only","prior edition");
+  const peerNotes = new Map();
+  for (const [sector,groups] of notes)
+    peerNotes.set(sector,Array.from(groups,([label,symbols])=>label+" · "+symbols.sort().join(", ")));
   const first = pairs.map(pair=>pair[0]), second = pairs.map(pair=>pair[1]);
   const results = [];
   for (const [a,b] of pairs) {
     if (!was.has(a.symbol) || !now.has(a.symbol)) continue;
     const saved = peerSummary(before,a,key), loaded = peerSummary(after,b,key);
     if (!saved || !loaded) continue;
-    results.push({a,b,saved,loaded,delta:loaded.rank-saved.rank,
+    results.push({a,b,saved,loaded,peerNotes:peerNotes.get(a.sector) || [],delta:loaded.rank-saved.rank,
       fixedSaved:peerSummary(first,a,key),fixedLoaded:peerSummary(second,b,key)});
   }
   return results.sort((x,y)=>Math.abs(y.delta)-Math.abs(x.delta) || x.a.symbol.localeCompare(y.a.symbol));
