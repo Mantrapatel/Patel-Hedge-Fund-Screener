@@ -7,6 +7,8 @@ import re
 import sys
 from collections import defaultdict
 from pathlib import Path
+from datetime import date, timedelta
+from screener import quant
 
 from verify_portfolio import compare, finite, load, require, unique_object
 
@@ -143,6 +145,26 @@ def evaluate(universe, base, rules, sort, direction):
                 exclusions=dict(groups=groups, multiple=multiple) if rules else None)
 
 
+def verify_indicators(row, day):
+    bars = row.get("bars")
+    expected = {}
+    if bars is not None:
+        require(isinstance(bars, list) and len(bars) >= 5 and
+                all(isinstance(b, list) and len(b) == 2 and isinstance(b[0], str)
+                    and numeric(b[1]) and b[1] > 0 for b in bars) and bars[-1][0] == day,
+                "Invalid daily closes")
+        expected = quant([dict(at=d, close=p) for d, p in bars],
+                         date.fromisoformat(day) + timedelta(days=1))
+        require(expected and expected["bars"] == bars, "Invalid daily series")
+    for key in ("close", "sma", "gap", "move", "vol", "draw"):
+        value = row.get(key)
+        if key in expected:
+            require(numeric(value) and abs(value - expected[key]) <= 1e-9,
+                    "Invalid daily indicator " + key)
+        else:
+            require(value is None, "Unsupported daily indicator " + key)
+
+
 def verify(record, raw):
     require(type(record) is dict and record["schema"] == "psu-screen-v1", "Unknown screen format")
     require(record["sha256"] == hashlib.sha256(raw).hexdigest(), "Snapshot fingerprint differs")
@@ -152,6 +174,9 @@ def verify(record, raw):
             "Snapshot identity differs")
     universe = {r["symbol"]: r for r in snapshot["rows"]}
     require(len(universe) == len(snapshot["rows"]) and universe, "Empty or ambiguous snapshot")
+    if daily:
+        for row in universe.values():
+            verify_indicators(row, snapshot["asOf"])
     validate_inputs(record, universe, daily)
     base = list(base_rows(universe, record["filters"], record["watchlist"], daily))
     result = evaluate(universe, base, record["rules"], record["sort"], record["direction"])

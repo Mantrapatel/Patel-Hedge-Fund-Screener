@@ -234,3 +234,20 @@ test("Price updates separate same-day revisions, coverage and issuer changes",()
     assert.throws(()=>change(old,bad));
   }
 });
+
+test("Daily indicator windows reject truncated, missing and altered measurements",()=>{
+  const scope = {location:{search:""},URLSearchParams};
+  vm.runInNewContext(fs.readFileSync("docs/edition.js","utf8"),scope);
+  const row = JSON.parse(fs.readFileSync("docs/daily.json","utf8")).rows.find(r=>r.bars?.length>=11);
+  const check = scope.verifyIndicators;
+  check({...row,bars:row.bars.slice(-11)});
+  for (const n of [5,10]) {
+    const short = {...row,bars:row.bars.slice(-n)};
+    assert.throws(()=>check(short),/eleven/);
+    check({...short,vol:null,draw:null});
+  }
+  for (const key of ["sma","gap","move","vol","draw"]) {
+    assert.throws(()=>check({...row,[key]:row[key]+0.01}),/Invalid daily indicator/);
+    assert.throws(()=>check({...row,[key]:null}),/Invalid daily indicator/);
+  }
+});

@@ -157,7 +157,7 @@ From the repository root, replace the two example filenames with your own.
 python3 -B verify_screen.py record.json source.json
 ```
 
-The Python verifier uses only the standard library and the adjacent verify_portfolio.py helpers. It reconstructs the starting set, exact-ticker precedence, annual and price conditions, sector percentiles, ordered pass counts, one-rule exclusions, multiple exclusions and sorted matches. It supports daily and archive files. It uses the financial and price metrics in the trusted snapshot. It does not independently derive those metrics from filings or exchange records.
+The Python verifier uses only the standard library and the adjacent verify_portfolio.py and screener.py modules. It reconstructs the starting set, exact-ticker precedence, annual and price conditions, sector percentiles, ordered pass counts, one-rule exclusions, multiple exclusions and sorted matches. It supports daily and archive files. For daily snapshots it recomputes SMA5, the gap to SMA5 and the four-session return from the last five closes. Volatility and drawdown require eleven closes for ten returns. Financial figures and archive metrics come from the supplied snapshot. These checks cannot authenticate the underlying prices or filings.
 
 Review the record before sharing. It includes search text, active watchlist symbols if restricted to a watchlist, and tickers that miss one rule. Verification establishes consistency with the supplied criteria and source. It cannot prove authorship, detect equivalent criteria producing identical outputs, or authenticate a file pair changed together. For independent checks use a trusted snapshot from the matching Git revision.
 

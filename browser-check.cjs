@@ -991,6 +991,14 @@ const fs = require("fs");
     assert.equal(await title(),"SRE");
     assert.equal(await p.getAttribute("#detail a:text('Price source')","href"),priorEdition.sources.prices.url);
     await p.fill("#query","AAPL");
+    const staleRisk = structuredClone(edition);
+    const truncated = staleRisk.rows.find(r=>r.symbol==="AAPL");
+    truncated.bars = truncated.bars.slice(-5);
+    await p.route("**/daily.json",r=>r.fulfill({json:staleRisk}),{times:1});
+    await click(checkClose);
+    await p.waitForSelector("#edition [role=status]:text('Could not verify')");
+    assert.equal(await title(),"AAPL");
+    assert.equal(await p.locator("#edition > a[target=_blank]").count(),0);
     await p.route("**/daily.json",r=>r.fulfill({status:503}),{times:1});
     await click(checkClose);
     await p.waitForSelector("#edition [role=status]:text('Could not verify')");
@@ -1097,17 +1105,8 @@ const fs = require("fs");
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await click("#clearReplay");
     assert.equal(await p.locator(".replayChanges").count(),0);
-    // Simulate an older open tab with the last session removed from real bars.
-    const older = structuredClone(edition);
-    older.asOf = older.rows.find(r=>r.bars).bars.at(-2)[0];
-    for (const row of older.rows) {
-      if (!row.bars) continue;
-      row.bars.pop();
-      row.close = row.bars.at(-1)[1];
-      row.sma = row.bars.slice(-5).reduce((sum,b)=>sum+b[1],0)/5;
-      row.move = row.close/row.bars.at(-2)[1]-1;
-      row.gap = row.close/row.sma-1;
-    }
+    // Use the hash-checked prior edition so all rolling indicators match its closes.
+    const older = later;
     await p.clock.install();
     await p.route("**/daily.json",r=>r.fulfill({json:older}),{times:1});
     await p.reload();

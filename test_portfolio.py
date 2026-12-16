@@ -121,6 +121,26 @@ class ScreenTests(unittest.TestCase):
             exclusions=dict(multiple=1,groups=[dict(outside=["AB"],unavailable=["AC"]),
                                               dict(outside=["AE"],unavailable=[])]))
 
+    def test_rehashed_bad_indicators(self):
+        source = json.loads(self.raw)
+        row = source["rows"][0]
+        row.update(bars=[[f"2025-12-{d}", 10] for d in (26, 29, 30, 31)] +
+                   [["2026-01-02", 10]], close=10, sma=10, gap=0, move=0)
+
+        def replay():
+            raw = json.dumps(source).encode()
+            report = dict(self.report, sha256=hashlib.sha256(raw).hexdigest())
+            return verify_screen(report, raw)
+
+        self.assertEqual(replay()["symbols"], ["AA", "AF"])
+        for key in ("vol", "draw", "move", "gap", "sma"):
+            original = row.copy()
+            row[key] = 1
+            with self.assertRaisesRegex(ValueError, "daily indicator"):
+                replay()
+            row.clear()
+            row.update(original)
+
     def test_screen_replay(self):
         self.assertEqual(verify_screen(self.report,self.raw)["symbols"], ["AA","AF"])
         for altered in [self.raw+b" ", self.raw.replace(b"Third", b"Other")]:

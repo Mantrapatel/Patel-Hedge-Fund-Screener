@@ -64,6 +64,33 @@ function verifyPriceTime(day, updated, now = Date.now()) {
     throw Error("Price publication does not support this close");
 }
 
+// Daily screens must be reproducible from the published closes.
+function verifyIndicators(row) {
+  const prices = row.bars.slice(-11).map(bar=>bar[1]);
+  function check(key, expected) {
+    if (!Number.isFinite(row[key]) || !Number.isFinite(expected) ||
+        Math.abs(row[key]-expected)>1e-9)
+      throw Error("Invalid daily indicator "+key);
+  }
+  const sma = prices.slice(-5).reduce((sum,p)=>sum+p,0)/5;
+  check("sma",sma);
+  check("gap",100*(row.close/sma-1));
+  check("move",100*(row.close/prices.at(-5)-1));
+  if (prices.length < 11) {
+    if (row.vol!=null || row.draw!=null) throw Error("Risk metrics need eleven closes");
+    return;
+  }
+  const changes = prices.slice(1).map((p,i)=>100*(p/prices[i]-1));
+  const mean = changes.reduce((sum,x)=>sum+x,0)/10;
+  check("vol",Math.sqrt(changes.reduce((sum,x)=>sum+(x-mean)**2,0)/9));
+  let peak = prices[0], draw = 0;
+  for (const price of prices) {
+    peak = Math.max(peak,price);
+    draw = Math.min(draw,100*(price/peak-1));
+  }
+  check("draw",draw);
+}
+
 function verifyEdition(snapshot, archive = archived) {
   const list = snapshot.rows;
   if (
@@ -123,12 +150,7 @@ function verifyEdition(snapshot, archive = archived) {
       )
     )
       throw Error("Misaligned prices");
-    const trailing = r.bars.slice(-5).map((b) => b[1]);
-    if (
-      !Number.isFinite(r.sma) ||
-      Math.abs(trailing.reduce((a, b) => a + b, 0) / 5 - r.sma) > 1e-7
-    )
-      throw Error("Invalid SMA");
+    verifyIndicators(r);
     count++;
   }
   if (count < 0.97 * list.length) throw Error("Insufficient coverage");
