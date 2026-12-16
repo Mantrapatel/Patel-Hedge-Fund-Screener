@@ -137,6 +137,7 @@ function update() {
     (r) => r.symbol === $("query").value.trim().toUpperCase(),
   );
   current = exact || (rows.includes(current) ? current : rows[0]);
+  renderPriceGaps();
   const measured = rows.filter((r) => num(r.gap));
   const above = measured.filter((r) => r.gap > 0).length;
   $("metrics").replaceChildren();
@@ -435,6 +436,34 @@ function priceGapReason(row) {
   if (row.missing === "Fewer than five consecutive closes ending on the market date")
     return "Fewer than five consecutive valid closes through " + edition.asOf + ".";
   return "Comparable closing history unavailable.";
+}
+function renderPriceGaps() {
+  const panel = $("priceGaps"), list = panel.querySelector("div");
+  const gaps = archived ? [] : rows.filter(r=>!r.bars);
+  list.replaceChildren();
+  panel.hidden = !gaps.length;
+  const heading = panel.querySelector("summary");
+  heading.textContent = "";
+  if (!gaps.length) {
+    panel.open = false;
+    return;
+  }
+  heading.textContent = "Price history unavailable for "+gaps.length+" of "+rows.length+
+    " matches · "+edition.asOf;
+  for (const row of gaps) {
+    const line = el("div",null,"gapLine");
+    const open = button(row.symbol,()=>{
+      panel.open = false;
+      select(row,false);
+      $("detail").focus();
+    });
+    open.setAttribute("aria-label","Inspect "+row.symbol+" · "+row.name);
+    const ref = screenHistory.priorReference(row);
+    line.append(open,el("span",priceGapReason(row)),
+      el("small",ref ? "Prior snapshot · "+ref.asOf : "No earlier chart linked"));
+    list.append(line);
+  }
+  list.append(link("Price dataset",edition.sources.prices.url));
 }
 function detail() {
   const d = $("detail"),

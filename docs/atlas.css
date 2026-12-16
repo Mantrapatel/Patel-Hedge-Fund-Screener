@@ -559,3 +559,14 @@ form { float: right }
 .priorChart { border-left: 3px solid var(--fade); padding-left: 12px; margin-block: 14px }
 .priorChart > small, .priorChart > a { display: block; margin-block: 8px; overflow-wrap: anywhere }
 .priorChart > button { min-height: 44px; white-space: normal }
+
+#priceGaps { margin-bottom: 12px; border-left: 3px solid var(--violet); padding: 0 12px; background: var(--panel) }
+#priceGaps summary { cursor: pointer; padding-block: 10px; font: 12px/1.5 var(--mono) }
+#priceGaps > div { max-height: min(390px, 60vh); overflow: auto; padding-bottom: 10px; font-size: 13px }
+.gapLine { display: grid; grid-template-columns: 84px 1fr auto; align-items: center; gap: 12px; padding: 6px 0; border-top: 1px solid var(--line) }
+.gapLine button { min-height: 44px; font: bold 13px var(--mono) }
+.gapLine small { font: 12px/1.5 var(--mono); color: var(--fade) }
+@media(max-width: 680px) {
+  .gapLine { grid-template-columns: 70px 1fr; gap: 4px 10px }
+  .gapLine button { grid-row: span 2 }
+}

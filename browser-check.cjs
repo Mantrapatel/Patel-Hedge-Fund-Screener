@@ -259,8 +259,33 @@ const fs = require("fs");
     const baselineURL = "**/11b8243b00d7ac6dd0cc8c042292e22aa0ef990a/docs/daily.json";
     const gaps = companies.filter(r=>!r.bars);
     const priorURL = r => "**/"+r.priorHistory.revision+"/docs/daily.json";
+    const gapPanel = p.locator("#priceGaps");
+    if (gaps.length) {
+      await click("#priceGaps summary");
+      assert.equal(await gapPanel.locator("a").getAttribute("href"),edition.sources.prices.url);
+      assert.equal(await gapPanel.locator(".gapLine").count(),gaps.length);
+      const originalViewport = p.viewportSize();
+      await p.setViewportSize({width:320,height:850});
+      assert(await gapPanel.evaluate(d=>d.scrollWidth<=d.clientWidth+1 && d.firstElementChild.nextElementSibling.scrollWidth<=d.firstElementChild.nextElementSibling.clientWidth+1));
+      if (!process.argv[2]) await gapPanel.screenshot({path:"/tmp/psu131.png"});
+      await p.setViewportSize(originalViewport);
+      for (const r of gaps) {
+        const line = gapPanel.locator(".gapLine").filter({has:p.getByRole("button",{name:"Inspect "+r.symbol+" · "+r.name,exact:true})});
+        assert.equal(await line.locator("small").innerText(),r.priorHistory?
+          "Prior snapshot · "+r.priorHistory.asOf:"No earlier chart linked");
+        if (r.missing?.startsWith("Fewer")) assert.ok((await line.innerText()).includes(edition.asOf));
+        await line.locator("button").click();
+        assert.equal(await title(),r.symbol);
+        assert.equal(await p.inputValue("#query"),"");
+        assert.equal(await p.locator("#detail .price, #detail svg").count(),0);
+        await click("#priceGaps summary");
+      }
+      assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+      await click("#priceGaps summary");
+    }
     for (const opt of ["unpriced","priced"]) {
       await p.selectOption("#trend",opt);
+      assert.equal(await gapPanel.isVisible(),opt==="unpriced" && gaps.length>0);
       const expected = companies.filter(r=>!!r.bars === (opt==="priced")).map(r=>r.symbol).sort();
       assert.deepEqual((await verifyScreenDownload()).symbols.sort(),expected);
       if (opt==="unpriced") {
@@ -268,6 +293,7 @@ const fs = require("fs");
           await p.fill("#query",r.symbol);
           assert.equal(await title(),r.symbol);
           assert.equal(await p.locator("#detail .price, #detail svg").count(),0);
+          assert.deepEqual(await gapPanel.locator(".gapLine button").allTextContents(),[r.symbol]);
           assert.match(await p.innerText("#detail .priceGap"),/Price metrics withheld/);
           if (!r.priorHistory) {
             assert.equal(await p.locator(".priorChart").count(),0);

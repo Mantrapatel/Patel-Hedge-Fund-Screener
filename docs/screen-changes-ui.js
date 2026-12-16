@@ -31,10 +31,17 @@ const screenHistory = (() => {
   }
 
   // This view never uses an uploaded baseline or modifies the current screen.
-  function priorChart(row,peer=false) {
+  function priorReference(row) {
     const ref = row.priorHistory;
     if (!ref || !/^[a-f0-9]{40}$/.test(ref.revision) || !/^[a-f0-9]{64}$/.test(ref.sha256) ||
-        !/^\d{4}-\d{2}-\d{2}$/.test(ref.asOf) || ref.asOf >= edition.asOf)
+        !/^\d{4}-\d{2}-\d{2}$/.test(ref.asOf) || ref.asOf >= edition.asOf ||
+        !Number.isFinite(Date.parse(ref.asOf)) ||
+        new Date(ref.asOf).toISOString().slice(0,10)!==ref.asOf) return null;
+    return ref;
+  }
+  function priorChart(row,peer=false) {
+    const ref = priorReference(row);
+    if (!ref)
       return el("small","No verified earlier chart available.");
     const url = "https://raw.githubusercontent.com/Mantrapatel/Patel-Stock-Universe/"+ref.revision+"/docs/daily.json";
     const host = el("section",null,"priorChart");
@@ -259,5 +266,5 @@ const screenHistory = (() => {
     if (changes.retained) box.append(rankPanel(before,data,left,right,changes.retained));
     return box;
   }
-  return {init,render,priorChart,compareReplay};
+  return {init,render,priorChart,priorReference,compareReplay};
 })();
