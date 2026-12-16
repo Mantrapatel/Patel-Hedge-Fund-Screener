@@ -157,6 +157,11 @@ class ScreenTests(unittest.TestCase):
         for a, b in [(dates, skipped), (skipped, dates)]:
             with self.assertRaisesRegex(ValueError, "sessions do not align"):
                 replay(a, b)
+        with self.assertRaisesRegex(ValueError, "Missing scheduled session 2026-01-02"):
+            days = ["2025-12-29","2025-12-30","2025-12-31","2026-01-05","2026-01-06"]
+            source["asOf"] = self.report["asOf"] = days[-1]
+            replay(days, days)
+        source["asOf"] = self.report["asOf"] = dates[-1]
         weekend = dates[:2] + ["2025-12-27"] + dates[3:]
         with self.assertRaisesRegex(ValueError, "Invalid daily session"):
             replay(weekend, weekend)

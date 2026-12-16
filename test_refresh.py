@@ -1,4 +1,5 @@
 import check_market_update as updates
+from market_calendar import HOLIDAYS, check_schedule
 import hashlib
 import csv
 import subprocess
@@ -251,10 +252,22 @@ class DailyTests(unittest.TestCase):
             self.assertEqual(filing_links(path,{'TEST':{'CIK':'123'}},day)['TEST'][0]['form'], '8-K/A')
             self.assertFalse(filing_links(path,{'TEST':{'CIK':'123'}},day+timedelta(days=8)))
 
+    def test_calendar_window(self):
+        check_schedule(["2026-11-25","2026-11-27","2026-11-30"])
+        check_schedule(["2025-12-24","2026-01-02"])
+        check_schedule(["2028-12-29","2029-01-08"])
+        with self.assertRaisesRegex(ValueError, "Missing scheduled session 2026-11-27"):
+            check_schedule(["2026-11-25","2026-11-30"])
+        with self.assertRaisesRegex(ValueError, "Unexpected session 2027-03-26"):
+            check_schedule(["2027-03-26"])
+        with self.assertRaisesRegex(ValueError, "Missing scheduled session 2028-07-03"):
+            check_schedule(["2028-06-30","2028-07-05"])
+
     def test_market_window(self):
         universe=list(range(503))
         days=[(datetime(2026, 1, 1)+timedelta(days=i)).date().isoformat()
               for i in range(90) if (datetime(2026, 1, 1)+timedelta(days=i)).weekday()<5]
+        days=[day for day in days if day not in HOLIDAYS]
         histories={symbol:set(days) for symbol in universe}
         self.assertEqual(market_days(histories, universe, days[:-1]), days[-60:])
         missing=days[-3]
@@ -268,14 +281,17 @@ class DailyTests(unittest.TestCase):
             histories[symbol].remove(missing)
         with self.assertRaisesRegex(ValueError, 'Lost published market date '+missing):
             market_days(histories, universe, days[:-1])
+        with self.assertRaisesRegex(ValueError, 'Missing scheduled session '+missing):
+            market_days(histories, universe)
         for symbol in universe[:500]:
             histories[symbol].add(missing)
         self.assertEqual(market_days(histories, universe, days), days[-60:])
 
     def test_price_gap_classification(self):
         now = datetime(2026, 12, 15, 18, tzinfo=NY)
-        days = sorted((now.date()-timedelta(days=n)).isoformat() for n in range(90)
-                      if (now.date()-timedelta(days=n)).weekday()<5)[-60:]
+        days = sorted((now.date()-timedelta(days=n)).isoformat() for n in range(100)
+                      if (now.date()-timedelta(days=n)).weekday()<5)
+        days = [day for day in days if day not in HOLIDAYS][-60:]
         universe = {str(i): {"Security": str(i), "CIK": str(i+1), "GICS Sector": "A"}
                     for i in range(500)}
         companies = {s: {"company": s} for s in universe}

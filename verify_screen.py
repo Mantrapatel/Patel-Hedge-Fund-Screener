@@ -8,6 +8,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 from datetime import date, timedelta
+from market_calendar import check_schedule
 from screener import quant
 
 from verify_portfolio import compare, finite, load, require, unique_object
@@ -176,6 +177,7 @@ def verify_sessions(rows):
                 sessions.append(day)
             else:
                 require(sessions[offset] == day, "Daily sessions do not align")
+    check_schedule(sessions)
 
 
 def verify(record, raw):

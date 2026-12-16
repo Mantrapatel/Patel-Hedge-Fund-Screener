@@ -991,6 +991,17 @@ const fs = require("fs");
     assert.equal(await title(),"SRE");
     assert.equal(await p.getAttribute("#detail a:text('Price source')","href"),priorEdition.sources.prices.url);
     await p.fill("#query","AAPL");
+    // Remove the same session from every history without changing the last eleven closes.
+    const commonGap = structuredClone(edition);
+    const omitted = commonGap.rows.find(r=>r.bars?.length>=13).bars.at(-12)[0];
+    for (const row of commonGap.rows) {
+      if (row.bars) row.bars = row.bars.filter(([day])=>day!==omitted);
+    }
+    await p.route("**/daily.json",r=>r.fulfill({json:commonGap}),{times:1});
+    await click(checkClose);
+    await p.waitForSelector("#edition [role=status]:text('Could not verify')");
+    assert.equal(await title(),"AAPL");
+    assert.equal(await p.locator("#edition > a[target=_blank]").count(),0);
     // A missing earlier session leaves the latest 11-close calculations intact.
     const skippedSession = structuredClone(edition);
     const skippedStock = skippedSession.rows.find(r=>r.bars?.length>=13);

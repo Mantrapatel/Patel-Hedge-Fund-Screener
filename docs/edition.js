@@ -110,6 +110,16 @@ function verifySessions(rows) {
       }
     }
   }
+  if (!sessions.length) return;
+  // Verify the observed interval only. An early close is a trading session.
+  const observed = new Set(sessions);
+  const start = Math.max(Date.parse(sessions.at(-1)),Date.UTC(2026,0,1));
+  const end = Math.min(Date.parse(sessions[0]),Date.UTC(2028,11,31));
+  for (let time=start; time<=end; time+=86400000) {
+    const date = new Date(time), day = date.toISOString().slice(0,10);
+    const scheduled = ![0,6].includes(date.getUTCDay()) && !marketHolidays.has(day);
+    if (scheduled!==observed.has(day)) throw Error("NYSE schedule mismatch on "+day);
+  }
 }
 
 function verifyEdition(snapshot, archive = archived) {
@@ -245,7 +255,7 @@ function showEdition(snapshot) {
   $("restore").textContent = "Return to daily prices";
 }
 
-// NYSE core equity calendar, checked Dec 15, 2026. No extrapolation beyond
+// NYSE core equity calendar, checked Dec 16, 2026. No extrapolation beyond
 // the published schedule. This clock measures expected closes, not feed health.
 const marketHolidays = new Set([
   "2026-01-01","2026-01-19","2026-02-16","2026-04-03","2026-05-25",

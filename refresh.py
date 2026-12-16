@@ -15,6 +15,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from newsroom import collect
+from market_calendar import check_schedule
 from screener import ROOT, annual, number, quant
 
 PRICES = 'darkmatternet/s-and-p-500-stocks-25-years-of-data-updated-daily'
@@ -184,6 +185,7 @@ def market_days(histories, universe, previous=()):
         require(counts[day]>=len(universe)*.9, f'Partial market date {day}')
     for day in previous:
         require(day < days[0] or day in counts, f'Lost published market date {day}')
+    check_schedule(days)
     return days
 
 

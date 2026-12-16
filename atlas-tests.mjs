@@ -265,3 +265,18 @@ test("Daily series may start later but must agree on the dates they overlap",()=
   for (const day of ["2026-11-28","2026-11-31","20261201",null])
     assert.throws(()=>check([make([day])]),/Invalid daily session/);
 });
+
+test("Shared calendar gaps reject missing early closes and unexpected holidays within bounds", async ()=>{
+  const scope = vm.createContext({location:{search:""},URLSearchParams});
+  vm.runInContext(fs.readFileSync("docs/edition.js","utf8"),scope);
+  const {execFileSync} = await import("node:child_process");
+  const python = execFileSync("python3",["-B","-c","from market_calendar import HOLIDAYS; print(*sorted(HOLIDAYS))"],{encoding:"utf8"});
+  assert.deepEqual(Array.from(vm.runInContext("[...marketHolidays]",scope)).sort(),python.trim().split(" "));
+  const check = (...days)=>scope.verifySessions([{bars:days.map(day=>[day,10])}]);
+  check("2026-11-25","2026-11-27","2026-11-30");
+  check("2025-12-24","2026-01-02");
+  check("2028-12-29","2029-01-08");
+  assert.throws(()=>check("2026-11-25","2026-11-30"),/mismatch on 2026-11-27/);
+  assert.throws(()=>check("2027-03-26"),/mismatch on 2027-03-26/);
+  assert.throws(()=>check("2028-06-30","2028-07-05"),/mismatch on 2028-07-03/);
+});
