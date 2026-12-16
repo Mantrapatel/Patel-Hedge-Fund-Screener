@@ -251,3 +251,17 @@ test("Daily indicator windows reject truncated, missing and altered measurements
     assert.throws(()=>check({...row,[key]:null}),/Invalid daily indicator/);
   }
 });
+
+test("Daily series may start later but must agree on the dates they overlap",()=>{
+  const scope = {location:{search:""},URLSearchParams};
+  vm.runInNewContext(fs.readFileSync("docs/edition.js","utf8"),scope);
+  const check = scope.verifySessions;
+  const make = dates=>({bars:dates.map(day=>[day,10])});
+  const days = ["2026-11-25","2026-11-27","2026-11-30","2026-12-01"];
+  const all = make(days), late = make(days.slice(1)), gap = make(days.filter((_,i)=>i!==1));
+  check([{},late,all]);
+  check([all,late]);
+  for (const rows of [[gap,all],[all,gap]]) assert.throws(()=>check(rows),/do not align/);
+  for (const day of ["2026-11-28","2026-11-31","20261201",null])
+    assert.throws(()=>check([make([day])]),/Invalid daily session/);
+});

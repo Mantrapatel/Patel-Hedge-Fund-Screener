@@ -165,6 +165,19 @@ def verify_indicators(row, day):
             require(value is None, "Unsupported daily indicator " + key)
 
 
+def verify_sessions(rows):
+    """Every priced row must end with the same observed dates as its peers."""
+    sessions = []
+    for row in rows:
+        for offset, (day, _) in enumerate(reversed(row.get("bars") or [])):
+            if offset == len(sessions):
+                parsed = date.fromisoformat(day)
+                require(parsed.isoformat() == day and parsed.weekday() < 5, "Invalid daily session")
+                sessions.append(day)
+            else:
+                require(sessions[offset] == day, "Daily sessions do not align")
+
+
 def verify(record, raw):
     require(type(record) is dict and record["schema"] == "psu-screen-v1", "Unknown screen format")
     require(record["sha256"] == hashlib.sha256(raw).hexdigest(), "Snapshot fingerprint differs")
@@ -177,6 +190,7 @@ def verify(record, raw):
     if daily:
         for row in universe.values():
             verify_indicators(row, snapshot["asOf"])
+        verify_sessions(universe.values())
     validate_inputs(record, universe, daily)
     base = list(base_rows(universe, record["filters"], record["watchlist"], daily))
     result = evaluate(universe, base, record["rules"], record["sort"], record["direction"])

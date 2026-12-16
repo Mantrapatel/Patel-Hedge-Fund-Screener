@@ -141,6 +141,26 @@ class ScreenTests(unittest.TestCase):
             row.clear()
             row.update(original)
 
+    def test_replay_session_alignment(self):
+        source = json.loads(self.raw)
+        dates = ["2025-12-24", "2025-12-26", "2025-12-29", "2025-12-30",
+                 "2025-12-31", "2026-01-02"]
+
+        def replay(first, second):
+            for row, days in zip(source["rows"], (first, second)):
+                row.update(bars=[[day, 10] for day in days], close=10, sma=10, gap=0, move=0)
+            raw = json.dumps(source).encode()
+            return verify_screen(dict(self.report, sha256=hashlib.sha256(raw).hexdigest()), raw)
+
+        self.assertEqual(replay(dates[1:], dates)["symbols"], ["AA", "AF"])
+        skipped = dates[:2] + dates[3:]
+        for a, b in [(dates, skipped), (skipped, dates)]:
+            with self.assertRaisesRegex(ValueError, "sessions do not align"):
+                replay(a, b)
+        weekend = dates[:2] + ["2025-12-27"] + dates[3:]
+        with self.assertRaisesRegex(ValueError, "Invalid daily session"):
+            replay(weekend, weekend)
+
     def test_screen_replay(self):
         self.assertEqual(verify_screen(self.report,self.raw)["symbols"], ["AA","AF"])
         for altered in [self.raw+b" ", self.raw.replace(b"Third", b"Other")]:

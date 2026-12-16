@@ -91,6 +91,27 @@ function verifyIndicators(row) {
   check("draw",draw);
 }
 
+// A shorter series may start later, but cannot skip a session another row covers.
+function verifySessions(rows) {
+  const sessions = [];
+  for (const {bars} of rows) {
+    if (!bars) continue;
+    for (let offset=0; offset<bars.length; offset++) {
+      const day = bars[bars.length-1-offset][0];
+      if (offset===sessions.length) {
+        const date = new Date(day+"T00:00:00Z");
+        if (typeof day!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+            !Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==day ||
+            [0,6].includes(date.getUTCDay()))
+          throw Error("Invalid daily session");
+        sessions.push(day);
+      } else if (sessions[offset]!==day) {
+        throw Error("Daily sessions do not align");
+      }
+    }
+  }
+}
+
 function verifyEdition(snapshot, archive = archived) {
   const list = snapshot.rows;
   if (
@@ -153,6 +174,7 @@ function verifyEdition(snapshot, archive = archived) {
     verifyIndicators(r);
     count++;
   }
+  verifySessions(list);
   if (count < 0.97 * list.length) throw Error("Insufficient coverage");
 }
 function showEdition(snapshot) {

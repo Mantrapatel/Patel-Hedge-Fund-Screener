@@ -991,6 +991,18 @@ const fs = require("fs");
     assert.equal(await title(),"SRE");
     assert.equal(await p.getAttribute("#detail a:text('Price source')","href"),priorEdition.sources.prices.url);
     await p.fill("#query","AAPL");
+    // A missing earlier session leaves the latest 11-close calculations intact.
+    const skippedSession = structuredClone(edition);
+    const skippedStock = skippedSession.rows.find(r=>r.bars?.length>=13);
+    skippedStock.bars.splice(-12,1);
+    await p.route("**/daily.json",r=>r.fulfill({json:skippedSession}),{times:1});
+    await click(checkClose);
+    await p.waitForSelector("#edition [role=status]:text('Could not verify')");
+    assert.equal(await p.locator("#edition > a[target=_blank]").count(),0);
+    assert.equal(await title(),"AAPL");
+    await p.fill("#query","MSFT");
+    assert.equal(await title(),"MSFT");
+    await p.fill("#query","AAPL");
     const staleRisk = structuredClone(edition);
     const truncated = staleRisk.rows.find(r=>r.symbol==="AAPL");
     truncated.bars = truncated.bars.slice(-5);
