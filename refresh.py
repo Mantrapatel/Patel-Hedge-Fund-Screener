@@ -187,6 +187,16 @@ def market_days(histories, universe, previous=()):
     return days
 
 
+def price_gap(history, days, consecutive):
+    """Describe rejected history within the same market window used for indicators."""
+    require(len(days)==60 and 0 <= consecutive < 5, "Unexpected gap window")
+    if consecutive:
+        return dict(missing="Short consecutive history", consecutiveCloses=consecutive)
+    if any(day in history for day in days):
+        return dict(missing="No valid close on market date")
+    return dict(missing="No valid closes in 60 sessions")
+
+
 def build(companies, histories, universe, facts, events, sources, now, previous=()):
     days=market_days(histories, universe, previous)
     latest=date.fromisoformat(days[-1])
@@ -207,7 +217,7 @@ def build(companies, histories, universe, facts, events, sources, now, previous=
                 break
             available.append(dict(at=d,close=history[d]))
         if len(available)<5:
-            row['missing']='Fewer than five consecutive closes ending on the market date'
+            row.update(price_gap(history, days, len(available)))
             continue
         row.update(quant(available[::-1], latest+timedelta(days=1)))
         row['source']=sources['prices']['url']

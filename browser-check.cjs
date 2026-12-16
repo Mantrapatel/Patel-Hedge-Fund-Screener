@@ -259,6 +259,16 @@ const fs = require("fs");
     const baselineURL = "**/11b8243b00d7ac6dd0cc8c042292e22aa0ef990a/docs/daily.json";
     const gaps = companies.filter(r=>!r.bars);
     const priorURL = r => "**/"+r.priorHistory.revision+"/docs/daily.json";
+    const reasons = await p.evaluate(()=>[
+      priceGapReason({missing:"Short consecutive history",consecutiveCloses:4}),
+      priceGapReason({missing:"Short consecutive history",consecutiveCloses:5}),
+      priceGapReason({missing:"No valid close on market date"}),
+      priceGapReason({missing:"Fewer than five consecutive closes ending on the market date"})
+    ]);
+    assert.match(reasons[0],/^4 of 5 required/);
+    assert.equal(reasons[1],"Comparable closing history unavailable.");
+    assert.ok(reasons[2].startsWith("No valid close on "+edition.asOf));
+    assert.match(reasons[3],/^Fewer than five/);
     const gapPanel = p.locator("#priceGaps");
     if (gaps.length) {
       await click("#priceGaps summary");
@@ -273,7 +283,10 @@ const fs = require("fs");
         const line = gapPanel.locator(".gapLine").filter({has:p.getByRole("button",{name:"Inspect "+r.symbol+" · "+r.name,exact:true})});
         assert.equal(await line.locator("small").innerText(),r.priorHistory?
           "Prior snapshot · "+r.priorHistory.asOf:"No earlier chart linked");
-        if (r.missing?.startsWith("Fewer")) assert.ok((await line.innerText()).includes(edition.asOf));
+        if (r.missing!=="Issuer name or ticker mismatch")
+          assert.ok((await line.innerText()).includes(edition.asOf));
+        if (r.missing==="No valid closes in 60 sessions")
+          assert.match(await line.innerText(),/No valid closes.*60 sessions/);
         await line.locator("button").click();
         assert.equal(await title(),r.symbol);
         assert.equal(await p.inputValue("#query"),"");

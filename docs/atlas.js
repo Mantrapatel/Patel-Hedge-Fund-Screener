@@ -433,6 +433,13 @@ function priceGapReason(row) {
   if (row.bars) return "";
   if (row.missing === "Issuer name or ticker mismatch")
     return "Issuer or ticker could not be matched.";
+  if (row.missing === "No valid closes in 60 sessions")
+    return "No valid closes in the source’s 60 sessions through " + edition.asOf + ".";
+  if (row.missing === "No valid close on market date")
+    return "No valid close on " + edition.asOf + " despite earlier data in the 60-session window.";
+  if (row.missing === "Short consecutive history" && Number.isInteger(row.consecutiveCloses) &&
+      row.consecutiveCloses > 0 && row.consecutiveCloses < 5)
+    return row.consecutiveCloses + " of 5 required consecutive closes through " + edition.asOf + ".";
   if (row.missing === "Fewer than five consecutive closes ending on the market date")
     return "Fewer than five consecutive valid closes through " + edition.asOf + ".";
   return "Comparable closing history unavailable.";

@@ -272,6 +272,33 @@ class DailyTests(unittest.TestCase):
             histories[symbol].add(missing)
         self.assertEqual(market_days(histories, universe, days), days[-60:])
 
+    def test_price_gap_classification(self):
+        now = datetime(2026, 12, 15, 18, tzinfo=NY)
+        days = sorted((now.date()-timedelta(days=n)).isoformat() for n in range(90)
+                      if (now.date()-timedelta(days=n)).weekday()<5)[-60:]
+        universe = {str(i): {"Security": str(i), "CIK": str(i+1), "GICS Sector": "A"}
+                    for i in range(500)}
+        companies = {s: {"company": s} for s in universe}
+        histories = {s: dict.fromkeys(days, 10) for s in universe}
+        histories["0"] = {"2025-01-01": 10}
+        histories["1"].pop(days[-1])
+        for n in range(1,6):
+            histories[str(n+1)].pop(days[-n-1])
+        companies.pop("7")
+        with patch("refresh.annual", return_value={"filed": "2025-10-01"}):
+            result = build(companies, histories, universe, {}, {}, {"prices":{"url":"test"}}, now)
+        rows = {r["symbol"]:r for r in result["rows"]}
+        self.assertEqual(rows["0"]["missing"], "No valid closes in 60 sessions")
+        self.assertEqual(rows["1"]["missing"], "No valid close on market date")
+        self.assertEqual(rows["7"]["missing"], "Issuer name or ticker mismatch")
+        for n in range(1,5):
+            row = rows[str(n+1)]
+            self.assertEqual(row["missing"], "Short consecutive history")
+            self.assertEqual(row["consecutiveCloses"], n)
+        for symbol in "0123457":
+            self.assertFalse({"close","bars","sma","gap","move","vol","draw"} & rows[symbol].keys())
+        self.assertEqual(len(rows["6"]["bars"]), 5)
+
     def test_incomplete_feed(self):
         with self.assertRaisesRegex(ValueError,'common closes'):
             build({}, {}, dict.fromkeys(range(503)), {}, {}, {}, datetime.now(NY))
